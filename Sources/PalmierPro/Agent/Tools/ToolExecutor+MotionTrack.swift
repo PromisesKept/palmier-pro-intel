@@ -57,8 +57,8 @@ extension ToolExecutor {
                     data.attachPosition = attachPosition
                     data.attachScale = attachScale
                     data.attachRotation = attachRotation
-                    MotionTrackingKeyframeConverter.applyTrackingData(
-                        data,
+                    MotionTrackingKeyframeConverter.applyTracking(
+                        trackingData: data,
                         to: &clip
                     )
                     editor.timeline.tracks[loc.trackIndex].clips[loc.clipIndex] = clip
