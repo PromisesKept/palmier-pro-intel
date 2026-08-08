@@ -77,7 +77,7 @@ struct EffectDescriptor: Identifiable, Sendable {
 
 enum EffectRegistry {
 
-    static let all: [EffectDescriptor] = color + wheels + hueCurves + lut + curves + detail + blur + stylize + key
+    static let all: [EffectDescriptor] = color + wheels + hueCurves + lut + curves + detail + blur + light + distort + stylize + stylize2 + key
 
     private static let color: [EffectDescriptor] = [
         EffectDescriptor(
@@ -353,6 +353,376 @@ enum EffectRegistry {
         ),
     ]
 
+    private static let light: [EffectDescriptor] = [
+        EffectDescriptor(
+            id: "stylize.bloom", displayName: "Bloom", category: "Glow & Light",
+            params: [
+                EffectParamSpec(key: "intensity", label: "Intensity", range: 0...1, defaultValue: 0, unit: ""),
+                EffectParamSpec(key: "radius", label: "Radius", range: 0...150, defaultValue: 40, unit: "px"),
+                EffectParamSpec(key: "softness", label: "Softness", range: 0...1, defaultValue: 0.5, unit: ""),
+            ],
+            apply: { image, p, extent in
+                let intensity = p.value("intensity")
+                guard intensity > 0 else { return image }
+                let bright = image.applyingFilter("CIColorMatrix", parameters: [
+                    "inputRVector": CIVector(x: 1, y: 0, z: 0, w: 0),
+                    "inputGVector": CIVector(x: 0, y: 1, z: 0, w: 0),
+                    "inputBVector": CIVector(x: 0, y: 0, z: 1, w: 0),
+                    "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 1),
+                    "inputBiasVector": CIVector(x: -0.3, y: -0.3, z: -0.3, w: 0)
+                ]).applyingFilter("CIColorMatrix", parameters: [
+                    "inputRVector": CIVector(x: 3.33, y: 0, z: 0, w: 0),
+                    "inputGVector": CIVector(x: 0, y: 3.33, z: 0, w: 0),
+                    "inputBVector": CIVector(x: 0, y: 0, z: 3.33, w: 0)
+                ])
+                let blurred = bright.clampedToExtent()
+                    .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: p.value("radius")])
+                    .cropped(to: extent)
+                    .applyingFilter("CIColorMatrix", parameters: [
+                        "inputRVector": CIVector(x: intensity, y: 0, z: 0, w: 0),
+                        "inputGVector": CIVector(x: 0, y: intensity, z: 0, w: 0),
+                        "inputBVector": CIVector(x: 0, y: 0, z: intensity, w: 0)
+                    ])
+                return blurred.applyingFilter("CIScreenBlendMode", parameters: [kCIInputBackgroundImageKey: image])
+            }
+        ),
+        EffectDescriptor(
+            id: "light.lensFlare", displayName: "Lens Flare", category: "Glow & Light",
+            params: [
+                EffectParamSpec(key: "intensity", label: "Intensity", range: 0...1, defaultValue: 0, unit: ""),
+                EffectParamSpec(key: "position_x", label: "X", range: 0...1, defaultValue: 0.5, unit: ""),
+                EffectParamSpec(key: "position_y", label: "Y", range: 0...1, defaultValue: 0.3, unit: ""),
+                EffectParamSpec(key: "halo_size", label: "Halo Size", range: 0...1, defaultValue: 0.3, unit: ""),
+                EffectParamSpec(key: "streak_count", label: "Streaks", range: 0...12, defaultValue: 6, unit: ""),
+            ],
+            apply: { image, p, extent in
+                let intensity = p.value("intensity")
+                guard intensity > 0 else { return image }
+                let center = CIVector(x: p.value("position_x") * extent.width, y: p.value("position_y") * extent.height)
+                let star = CIFilter(name: "CIStarShineGenerator", parameters: [
+                    "inputCenter": center,
+                    "inputColor": CIColor(red: 1, green: 0.8, blue: 0.6),
+                    "inputRadius": p.value("halo_size") * 100,
+                    "inputCrossScale": 15,
+                    "inputCrossAngle": 0,
+                    "inputCrossOpacity": -2,
+                    "inputCrossWidth": 2.5,
+                    "inputEpsilon": -2
+                ])?.outputImage?.cropped(to: extent) ?? CIImage.empty()
+                let coloredStar = star.applyingFilter("CIColorMatrix", parameters: [
+                    "inputRVector": CIVector(x: intensity, y: 0, z: 0, w: 0),
+                    "inputGVector": CIVector(x: 0, y: intensity, z: 0, w: 0),
+                    "inputBVector": CIVector(x: 0, y: 0, z: intensity, w: 0),
+                    "inputAVector": CIVector(x: 0, y: 0, z: 0, w: intensity)
+                ])
+                let halo = coloredStar.applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: 20]).cropped(to: extent)
+                let flare = coloredStar.applyingFilter("CIAdditionCompositing", parameters: [kCIInputBackgroundImageKey: halo])
+                return flare.applyingFilter("CIAdditionCompositing", parameters: [kCIInputBackgroundImageKey: image])
+            }
+        ),
+        EffectDescriptor(
+            id: "light.lightRays", displayName: "Light Rays", category: "Glow & Light",
+            params: [
+                EffectParamSpec(key: "intensity", label: "Intensity", range: 0...1, defaultValue: 0, unit: ""),
+                EffectParamSpec(key: "center_x", label: "X", range: 0...1, defaultValue: 0.5, unit: ""),
+                EffectParamSpec(key: "center_y", label: "Y", range: 0...1, defaultValue: 0.5, unit: ""),
+                EffectParamSpec(key: "radius", label: "Radius", range: 0...1, defaultValue: 0.5, unit: ""),
+                EffectParamSpec(key: "count", label: "Count", range: 4...32, defaultValue: 16, unit: ""),
+            ],
+            apply: { image, p, extent in
+                let intensity = p.value("intensity")
+                guard intensity > 0 else { return image }
+                let center = CIVector(x: p.value("center_x") * extent.width, y: p.value("center_y") * extent.height)
+                let rays = image.applyingFilter("CIZoomBlur", parameters: [
+                    kCIInputCenterKey: center,
+                    "inputAmount": p.value("radius") * 200
+                ]).applyingFilter("CIColorMatrix", parameters: [
+                    "inputRVector": CIVector(x: intensity, y: 0, z: 0, w: 0),
+                    "inputGVector": CIVector(x: 0, y: intensity, z: 0, w: 0),
+                    "inputBVector": CIVector(x: 0, y: 0, z: intensity, w: 0)
+                ])
+                return rays.applyingFilter("CIScreenBlendMode", parameters: [kCIInputBackgroundImageKey: image])
+            }
+        )
+    ]
+
+    private static let distort: [EffectDescriptor] = [
+        EffectDescriptor(
+            id: "distort.displacement", displayName: "Displacement", category: "Distortion",
+            params: [
+                EffectParamSpec(key: "amount", label: "Amount", range: 0...200, defaultValue: 0, unit: "px"),
+                EffectParamSpec(key: "scale", label: "Scale", range: 0.1...5, defaultValue: 1, unit: ""),
+                EffectParamSpec(key: "angle", label: "Angle", range: -180...180, defaultValue: 0, unit: "°")
+            ],
+            apply: { image, p, extent in
+                let amount = p.value("amount")
+                guard amount > 0 else { return image }
+                let noise = CIFilter(name: "CIRandomGenerator")?.outputImage?
+                    .applyingFilter("CIMultiplyCompositing", parameters: [
+                        kCIInputBackgroundImageKey: CIImage(color: CIColor(red: 1, green: 1, blue: 1)).cropped(to: extent)
+                    ]) ?? CIImage.empty()
+                let scaledNoise = noise.applyingFilter("CIAffineTransform", parameters: [
+                    kCIInputTransformKey: CGAffineTransform(scaleX: p.value("scale"), y: p.value("scale"))
+                ]).cropped(to: extent)
+                return image.applyingFilter("CIDisplacementDistortion", parameters: [
+                    "inputDisplacementImage": scaledNoise,
+                    kCIInputScaleKey: amount
+                ]).cropped(to: extent)
+            }
+        ),
+        EffectDescriptor(
+            id: "distort.turbulence", displayName: "Turbulence", category: "Distortion",
+            params: [
+                EffectParamSpec(key: "amount", label: "Amount", range: 0...100, defaultValue: 0, unit: ""),
+                EffectParamSpec(key: "frequency", label: "Frequency", range: 0.001...0.05, defaultValue: 0.01, unit: ""),
+                EffectParamSpec(key: "time", label: "Time", range: 0...1, defaultValue: 0, unit: "")
+            ],
+            apply: { image, p, _ in
+                let amount = p.value("amount")
+                guard amount > 0 else { return image }
+                let extent = image.extent
+                let w = extent.width
+                return image.applyingFilter("CIWaveDistortion", parameters: [
+                    kCIInputCenterKey: CIVector(x: extent.midX, y: extent.midY),
+                    kCIInputRadiusKey: w * 0.5,
+                    kCIInputAngleKey: Double(p.frame) * 0.1,
+                    kCIInputScaleKey: amount,
+                    "inputExtent": CIVector(cgRect: extent)
+                ])
+            }
+        ),
+        EffectDescriptor(
+            id: "distort.ripple", displayName: "Ripple", category: "Distortion",
+            params: [
+                EffectParamSpec(key: "amount", label: "Amount", range: 0...100, defaultValue: 0, unit: "px"),
+                EffectParamSpec(key: "wavelength", label: "Wavelength", range: 10...500, defaultValue: 100, unit: "px"),
+                EffectParamSpec(key: "angle", label: "Angle", range: -180...180, defaultValue: 0, unit: "°")
+            ],
+            apply: { image, p, extent in
+                let amount = p.value("amount")
+                guard amount > 0 else { return image }
+                return image.applyingFilter("CIRippleTransition", parameters: [
+                    kCIInputCenterKey: CIVector(x: extent.midX, y: extent.midY),
+                    "inputExtent": CIVector(cgRect: extent),
+                    "inputScale": amount,
+                    "inputWidth": p.value("wavelength"),
+                    kCIInputAngleKey: p.value("angle") * .pi / 180,
+                    kCIInputTimeKey: 0.5,
+                    "inputShadingImage": CIImage.empty()
+                ])
+            }
+        ),
+        EffectDescriptor(
+            id: "distort.lensDistortion", displayName: "Lens Distortion", category: "Distortion",
+            params: [
+                EffectParamSpec(key: "amount", label: "Amount", range: -1...1, defaultValue: 0, unit: ""),
+                EffectParamSpec(key: "center_x", label: "X", range: 0...1, defaultValue: 0.5, unit: ""),
+                EffectParamSpec(key: "center_y", label: "Y", range: 0...1, defaultValue: 0.5, unit: "")
+            ],
+            apply: { image, p, extent in
+                let amount = p.value("amount")
+                guard amount != 0 else { return image }
+                let center = CIVector(x: p.value("center_x") * extent.width, y: p.value("center_y") * extent.height)
+                let radius = max(extent.width, extent.height)
+                if amount > 0 {
+                    return image.applyingFilter("CIBumpDistortion", parameters: [
+                        kCIInputCenterKey: center,
+                        kCIInputRadiusKey: radius,
+                        kCIInputScaleKey: amount
+                    ]).cropped(to: extent)
+                } else {
+                    return image.applyingFilter("CIPinchDistortion", parameters: [
+                        kCIInputCenterKey: center,
+                        kCIInputRadiusKey: radius,
+                        kCIInputScaleKey: -amount
+                    ]).cropped(to: extent)
+                }
+            }
+        )
+    ]
+
+    private static let stylize2: [EffectDescriptor] = [
+        EffectDescriptor(
+            id: "stylize.chromaticAberration", displayName: "Chromatic Aberration", category: "Stylize",
+            params: [
+                EffectParamSpec(key: "amount", label: "Amount", range: 0...50, defaultValue: 0, unit: "px"),
+                EffectParamSpec(key: "angle", label: "Angle", range: -180...180, defaultValue: 0, unit: "°")
+            ],
+            apply: { image, p, extent in
+                let amount = p.value("amount")
+                guard amount > 0 else { return image }
+                let rad = p.value("angle") * .pi / 180
+                let dx = amount * cos(rad)
+                let dy = amount * sin(rad)
+                let rImage = image.applyingFilter("CIColorMatrix", parameters: [
+                    "inputRVector": CIVector(x: 1, y: 0, z: 0, w: 0),
+                    "inputGVector": CIVector(x: 0, y: 0, z: 0, w: 0),
+                    "inputBVector": CIVector(x: 0, y: 0, z: 0, w: 0)
+                ]).applyingFilter("CIAffineTransform", parameters: [
+                    kCIInputTransformKey: CGAffineTransform(translationX: dx, y: dy)
+                ])
+                let gImage = image.applyingFilter("CIColorMatrix", parameters: [
+                    "inputRVector": CIVector(x: 0, y: 0, z: 0, w: 0),
+                    "inputGVector": CIVector(x: 0, y: 1, z: 0, w: 0),
+                    "inputBVector": CIVector(x: 0, y: 0, z: 0, w: 0)
+                ])
+                let bImage = image.applyingFilter("CIColorMatrix", parameters: [
+                    "inputRVector": CIVector(x: 0, y: 0, z: 0, w: 0),
+                    "inputGVector": CIVector(x: 0, y: 0, z: 0, w: 0),
+                    "inputBVector": CIVector(x: 0, y: 0, z: 1, w: 0)
+                ]).applyingFilter("CIAffineTransform", parameters: [
+                    kCIInputTransformKey: CGAffineTransform(translationX: -dx, y: -dy)
+                ])
+                return rImage
+                    .applyingFilter("CIAdditionCompositing", parameters: [kCIInputBackgroundImageKey: gImage])
+                    .applyingFilter("CIAdditionCompositing", parameters: [kCIInputBackgroundImageKey: bImage])
+                    .cropped(to: extent)
+            }
+        ),
+        EffectDescriptor(
+            id: "stylize.glitch", displayName: "Digital Glitch", category: "Stylize",
+            params: [
+                EffectParamSpec(key: "intensity", label: "Intensity", range: 0...1, defaultValue: 0, unit: ""),
+                EffectParamSpec(key: "block_size", label: "Block Size", range: 4...64, defaultValue: 16, unit: "px"),
+                EffectParamSpec(key: "speed", label: "Speed", range: 1...30, defaultValue: 10, unit: "")
+            ],
+            apply: { image, p, extent in
+                let intensity = p.value("intensity")
+                guard intensity > 0 else { return image }
+                var result = image
+                let seed = UInt64(p.frame / Int(p.value("speed")))
+                srand48(Int(seed))
+                let bands = 5
+                for _ in 0..<bands {
+                    let y = drand48() * extent.height
+                    let h = drand48() * p.value("block_size") * 4
+                    let shift = (drand48() - 0.5) * 200 * intensity
+                    let bandRect = CGRect(x: 0, y: y, width: extent.width, height: h)
+                    let band = image.cropped(to: bandRect).applyingFilter("CIAffineTransform", parameters: [
+                        kCIInputTransformKey: CGAffineTransform(translationX: shift, y: 0)
+                    ])
+                    result = band.applyingFilter("CISourceOverCompositing", parameters: [kCIInputBackgroundImageKey: result])
+                }
+                return result.cropped(to: extent)
+            }
+        ),
+        EffectDescriptor(
+            id: "stylize.scanlines", displayName: "Scanlines", category: "Stylize",
+            params: [
+                EffectParamSpec(key: "intensity", label: "Intensity", range: 0...1, defaultValue: 0, unit: ""),
+                EffectParamSpec(key: "spacing", label: "Spacing", range: 2...20, defaultValue: 4, unit: "px"),
+                EffectParamSpec(key: "softness", label: "Softness", range: 0...1, defaultValue: 0.3, unit: "")
+            ],
+            apply: { image, p, extent in
+                let intensity = p.value("intensity")
+                guard intensity > 0 else { return image }
+                let stripes = CIFilter(name: "CIStripesGenerator", parameters: [
+                    "inputCenter": CIVector(x: extent.midX, y: extent.midY),
+                    "inputColor0": CIColor(red: 1, green: 1, blue: 1, alpha: 1),
+                    "inputColor1": CIColor(red: 0, green: 0, blue: 0, alpha: 1),
+                    "inputWidth": p.value("spacing") / 2
+                ])?.outputImage?.cropped(to: extent) ?? CIImage.empty()
+                let softened = stripes.applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: p.value("softness") * p.value("spacing")])
+                
+                let fadedStripes = softened.applyingFilter("CIColorMatrix", parameters: [
+                    "inputAVector": CIVector(x: 0, y: 0, z: 0, w: intensity)
+                ])
+                return fadedStripes.applyingFilter("CIMultiplyCompositing", parameters: [kCIInputBackgroundImageKey: image]).cropped(to: extent)
+            }
+        ),
+        EffectDescriptor(
+            id: "stylize.pixelate", displayName: "Pixelate", category: "Stylize",
+            params: [EffectParamSpec(key: "size", label: "Size", range: 1...200, defaultValue: 1, unit: "px")],
+            apply: { image, p, extent in
+                let size = p.value("size")
+                guard size > 1 else { return image }
+                return image.applyingFilter("CIPixellate", parameters: [
+                    kCIInputScaleKey: size,
+                    kCIInputCenterKey: CIVector(x: extent.midX, y: extent.midY)
+                ]).cropped(to: extent)
+            }
+        ),
+        EffectDescriptor(
+            id: "stylize.posterize", displayName: "Posterize", category: "Stylize",
+            params: [EffectParamSpec(key: "levels", label: "Levels", range: 2...32, defaultValue: 8, unit: "")],
+            apply: { image, p, extent in
+                let levels = p.value("levels")
+                return image.applyingFilter("CIColorPosterize", parameters: ["inputLevels": levels]).cropped(to: extent)
+            }
+        ),
+        EffectDescriptor(
+            id: "stylize.dropShadow", displayName: "Drop Shadow", category: "Stylize",
+            params: [
+                EffectParamSpec(key: "opacity", label: "Opacity", range: 0...1, defaultValue: 0.6, unit: ""),
+                EffectParamSpec(key: "blur", label: "Blur", range: 0...50, defaultValue: 10, unit: "px"),
+                EffectParamSpec(key: "offset_x", label: "Offset X", range: -200...200, defaultValue: 4, unit: "px"),
+                EffectParamSpec(key: "offset_y", label: "Offset Y", range: -200...200, defaultValue: 4, unit: "px")
+            ],
+            apply: { image, p, extent in
+                let opacity = p.value("opacity")
+                guard opacity > 0 else { return image }
+                let shadow = image.applyingFilter("CIColorMatrix", parameters: [
+                    "inputRVector": CIVector(x: 0, y: 0, z: 0, w: 0),
+                    "inputGVector": CIVector(x: 0, y: 0, z: 0, w: 0),
+                    "inputBVector": CIVector(x: 0, y: 0, z: 0, w: 0),
+                    "inputAVector": CIVector(x: 0, y: 0, z: 0, w: opacity)
+                ]).applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: p.value("blur")])
+                  .applyingFilter("CIAffineTransform", parameters: [
+                      kCIInputTransformKey: CGAffineTransform(translationX: p.value("offset_x"), y: -p.value("offset_y"))
+                  ])
+                return image.applyingFilter("CISourceOverCompositing", parameters: [kCIInputBackgroundImageKey: shadow])
+            }
+        ),
+        EffectDescriptor(
+            id: "stylize.innerGlow", displayName: "Inner Glow", category: "Stylize",
+            params: [
+                EffectParamSpec(key: "color_r", label: "Red", range: 0...1, defaultValue: 1, unit: ""),
+                EffectParamSpec(key: "color_g", label: "Green", range: 0...1, defaultValue: 1, unit: ""),
+                EffectParamSpec(key: "color_b", label: "Blue", range: 0...1, defaultValue: 1, unit: ""),
+                EffectParamSpec(key: "opacity", label: "Opacity", range: 0...1, defaultValue: 0.5, unit: ""),
+                EffectParamSpec(key: "blur", label: "Blur", range: 0...50, defaultValue: 8, unit: "px")
+            ],
+            apply: { image, p, extent in
+                let opacity = p.value("opacity")
+                guard opacity > 0 else { return image }
+                let alphaMask = image.applyingFilter("CIColorMatrix", parameters: [
+                    "inputRVector": CIVector(x: 0, y: 0, z: 0, w: 0),
+                    "inputGVector": CIVector(x: 0, y: 0, z: 0, w: 0),
+                    "inputBVector": CIVector(x: 0, y: 0, z: 0, w: 0),
+                    "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 1)
+                ])
+                let invertedMask = alphaMask.applyingFilter("CIColorInvert")
+                let blurredMask = invertedMask.applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: p.value("blur")])
+                
+                let glowColor = blurredMask.applyingFilter("CIColorMatrix", parameters: [
+                    "inputRVector": CIVector(x: 0, y: 0, z: 0, w: p.value("color_r")),
+                    "inputGVector": CIVector(x: 0, y: 0, z: 0, w: p.value("color_g")),
+                    "inputBVector": CIVector(x: 0, y: 0, z: 0, w: p.value("color_b")),
+                    "inputAVector": CIVector(x: 0, y: 0, z: 0, w: opacity)
+                ])
+                let finalGlow = glowColor.applyingFilter("CIBlendWithMask", parameters: [
+                    "inputMaskImage": alphaMask,
+                    kCIInputBackgroundImageKey: CIImage.empty()
+                ])
+                return finalGlow.applyingFilter("CIMultiplyCompositing", parameters: [kCIInputBackgroundImageKey: image]).cropped(to: extent)
+            }
+        ),
+        EffectDescriptor(
+            id: "stylize.colorize", displayName: "Colorize", category: "Stylize",
+            params: [
+                EffectParamSpec(key: "hue", label: "Hue", range: 0...1, defaultValue: 0.6, unit: ""),
+                EffectParamSpec(key: "saturation", label: "Saturation", range: 0...1, defaultValue: 0.5, unit: ""),
+                EffectParamSpec(key: "luminosity", label: "Luminosity", range: 0...1, defaultValue: 0.5, unit: "")
+            ],
+            apply: { image, p, extent in
+                let sepia = image.applyingFilter("CISepiaTone", parameters: [kCIInputIntensityKey: 1.0])
+                let hueTarget = p.value("hue") * 2 * .pi // mapped to radians, CIHueAdjust uses radians
+                return sepia.applyingFilter("CIHueAdjust", parameters: ["inputAngle": hueTarget]).cropped(to: extent)
+            }
+        )
+    ]
+
+
     static let byId: [String: EffectDescriptor] = Dictionary(
         uniqueKeysWithValues: all.map { ($0.id, $0) }
     )
@@ -365,7 +735,10 @@ enum EffectRegistry {
         "color.temperature", "color.vibrance", "color.saturation", "color.wheels", "color.curves",
         "color.hueCurves", "color.lut", "detail.clarity", "key.chroma", "blur.gaussian", "blur.sharpen",
         "blur.noiseReduction", "blur.motion", "stylize.invert", "stylize.grain", "stylize.vignette",
-        "stylize.glow",
+        "stylize.glow", "stylize.bloom", "light.lensFlare", "light.lightRays", "distort.displacement",
+        "distort.turbulence", "distort.ripple", "distort.lensDistortion", "stylize.chromaticAberration",
+        "stylize.glitch", "stylize.scanlines", "stylize.pixelate", "stylize.posterize", "stylize.dropShadow",
+        "stylize.innerGlow", "stylize.colorize"
     ]
 
     static func insertIndex(_ effects: [Effect], for id: String) -> Int {

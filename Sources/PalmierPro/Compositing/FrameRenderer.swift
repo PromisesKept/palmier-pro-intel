@@ -40,9 +40,49 @@ enum FrameRenderer {
         sourceFrame: (CMPersistentTrackID) -> CVPixelBuffer?,
         gateByClipRange: Bool
     ) -> CIImage {
+        
+        var matteClipIds = Set<String>()
+        for layer in layers {
+            if let matteId = layer.clip.trackMatteId {
+                matteClipIds.insert(matteId)
+            }
+        }
+        
+        var matteImages: [String: CIImage] = [:]
+        for layer in layers {
+            if matteClipIds.contains(layer.clip.id) {
+                if gateByClipRange, !layer.clip.contains(timelineFrame: frame) { continue }
+                if let image = renderLayerImage(layer, frame: frame, renderSize: renderSize, sourceFrame: sourceFrame, bakeOpacity: true) {
+                    matteImages[layer.clip.id] = image
+                }
+            }
+        }
+
         var accum = background
         for layer in layers {
             if gateByClipRange, !layer.clip.contains(timelineFrame: frame) { continue }
+
+            if layer.clip.isAdjustmentLayer {
+                var image = accum
+                if let effects = layer.clip.effects, !effects.isEmpty {
+                    let offset = frame - layer.clip.startFrame
+                    for effect in effects where effect.enabled {
+                        guard let descriptor = EffectRegistry.descriptor(id: effect.type) else { continue }
+                        image = descriptor.render(image, effect: effect, atOffset: offset)
+                    }
+                }
+                let opacity = min(1.0, max(0.0, layer.clip.opacityAt(frame: frame)))
+                if opacity < 1.0 {
+                    let f = CIFilter(name: "CIDissolveTransition")
+                    f?.setValue(accum, forKey: kCIInputImageKey)
+                    f?.setValue(image, forKey: "inputTargetImage")
+                    f?.setValue(opacity, forKey: "inputTime")
+                    accum = (f?.outputImage ?? image).cropped(to: accum.extent)
+                } else {
+                    accum = image
+                }
+                continue
+            }
 
             if case .text = layer.source, layer.clip.textFillMode == .footage {
                 let opacity = min(1.0, max(0.0, layer.clip.opacityAt(frame: frame)))
@@ -67,23 +107,54 @@ enum FrameRenderer {
             }
 
             let mode = layer.clip.blendMode ?? .normal
-            // Source-over bakes opacity into alpha; blend modes apply it as a fade of
-            // the blend RESULT (Photoshop/Premiere semantics), so don't bake it there.
             let isNormal = mode.ciFilterName == nil
-            let image: CIImage?
-            switch layer.source {
-            case .track(let id):
-                guard let buffer = sourceFrame(id) else { continue }
-                image = composedLayer(layer, buffer: buffer, frame: frame,
-                                      renderSize: renderSize, bakeOpacity: isNormal)
-            case .text:
-                image = composedTextLayer(layer, frame: frame, renderSize: renderSize,
-                                          bakeOpacity: isNormal)
-            case .group(let children, let canvas):
-                image = composedGroupLayer(layer, children: children, canvas: canvas, frame: frame,
-                                           renderSize: renderSize, sourceFrame: sourceFrame, bakeOpacity: isNormal)
+            guard var image = renderLayerImage(layer, frame: frame, renderSize: renderSize, sourceFrame: sourceFrame, bakeOpacity: isNormal) else { continue }
+
+            if let matteId = layer.clip.trackMatteId, let matteImage = matteImages[matteId], let mode = layer.clip.trackMatteMode {
+                var mask = matteImage
+                if mode == .luma || mode == .invertedLuma {
+                    mask = mask.applyingFilter("CIColorMatrix", parameters: [
+                        "inputRVector": CIVector(x: 0, y: 0, z: 0, w: 0),
+                        "inputGVector": CIVector(x: 0, y: 0, z: 0, w: 0),
+                        "inputBVector": CIVector(x: 0, y: 0, z: 0, w: 0),
+                        "inputAVector": CIVector(x: 0.2126, y: 0.7152, z: 0.0722, w: 0)
+                    ])
+                }
+                if mode == .invertedAlpha || mode == .invertedLuma {
+                    let invertFilter = CIFilter(name: "CIColorMatrix")
+                    invertFilter?.setValue(mask, forKey: kCIInputImageKey)
+                    invertFilter?.setValue(CIVector(x: 0, y: 0, z: 0, w: -1), forKey: "inputAVector")
+                    invertFilter?.setValue(CIVector(x: 0, y: 0, z: 0, w: 1), forKey: "inputBiasVector")
+                    mask = invertFilter?.outputImage ?? mask
+                }
+                
+                image = image.applyingFilter("CIBlendWithMask", parameters: [
+                    "inputMaskImage": mask,
+                    kCIInputBackgroundImageKey: CIImage.empty()
+                ])
             }
-            guard let image else { continue }
+
+            if layer.clip.isHoldout {
+                let alphaMask = image.applyingFilter("CIColorMatrix", parameters: [
+                    "inputRVector": CIVector(x: 0, y: 0, z: 0, w: 0),
+                    "inputGVector": CIVector(x: 0, y: 0, z: 0, w: 0),
+                    "inputBVector": CIVector(x: 0, y: 0, z: 0, w: 0),
+                    "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 1)
+                ])
+                let invertedAlphaMask = alphaMask.applyingFilter("CIColorMatrix", parameters: [
+                    "inputRVector": CIVector(x: 0, y: 0, z: 0, w: 0),
+                    "inputGVector": CIVector(x: 0, y: 0, z: 0, w: 0),
+                    "inputBVector": CIVector(x: 0, y: 0, z: 0, w: 0),
+                    "inputAVector": CIVector(x: 0, y: 0, z: 0, w: -1),
+                    "inputBiasVector": CIVector(x: 0, y: 0, z: 0, w: 1)
+                ])
+                accum = accum.applyingFilter("CIBlendWithMask", parameters: [
+                    "inputMaskImage": invertedAlphaMask,
+                    kCIInputBackgroundImageKey: CIImage.empty()
+                ])
+                continue
+            }
+
             if isNormal {
                 accum = image.composited(over: accum)
             } else {
@@ -92,6 +163,27 @@ enum FrameRenderer {
             }
         }
         return accum
+    }
+
+    private static func renderLayerImage(
+        _ layer: LayerPlan,
+        frame: Int,
+        renderSize: CGSize,
+        sourceFrame: (CMPersistentTrackID) -> CVPixelBuffer?,
+        bakeOpacity: Bool
+    ) -> CIImage? {
+        switch layer.source {
+        case .track(let id):
+            guard let buffer = sourceFrame(id) else { return nil }
+            return composedLayer(layer, buffer: buffer, frame: frame,
+                                  renderSize: renderSize, bakeOpacity: bakeOpacity)
+        case .text:
+            return composedTextLayer(layer, frame: frame, renderSize: renderSize,
+                                      bakeOpacity: bakeOpacity)
+        case .group(let children, let canvas):
+            return composedGroupLayer(layer, children: children, canvas: canvas, frame: frame,
+                                       renderSize: renderSize, sourceFrame: sourceFrame, bakeOpacity: bakeOpacity)
+        }
     }
 
     private static func textStencilMatte(

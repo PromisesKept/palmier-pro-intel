@@ -65,6 +65,7 @@ enum ToolName: String, CaseIterable, Sendable {
     case addExpressionControl = "add_expression_control"
     case applyMotionBlur = "apply_motion_blur"
     case addMask = "add_mask"
+    case applyTrackMatte = "apply_track_matte"
     case applyRotoscoping = "apply_rotoscoping"
     case addParticleSystem = "add_particle_system"
     case setTextAnimation = "set_text_animation"
@@ -72,6 +73,7 @@ enum ToolName: String, CaseIterable, Sendable {
     // Color & effects
     case applyColor = "apply_color"
     case applyEffect = "apply_effect"
+    case setAdjustmentLayer = "set_adjustment_layer"
     case inspectColor = "inspect_color"
     case denoiseAudio = "denoise_audio"
 
@@ -1062,16 +1064,28 @@ enum ToolDefinitions {
         ),
         AgentTool(
             name: .addMask,
-            description: "Add an animatable Vector Bézier Mask to a clip with Mask Feather, Mask Expansion, Inverted flag, and Boolean Blend Modes ('add', 'subtract', 'intersect'). Pass `clipId`, `blendMode`, `feather` (px), `expansion` (px), `isInverted`.",
+            description: "Add a vector mask to a video or image clip. Returns the generated mask ID. Masks composite together using the given blendMode. A vector mask cuts out or masks the clip's content based on its shape. Points are normalized (0-1). Currently creates a simple quad mask as a starting point. Undoable.",
             inputSchema: objectSchema(
                 properties: [
-                    "clipId": ["type": "string", "description": "Target clip ID."],
-                    "blendMode": ["type": "string", "enum": ["add", "subtract", "intersect"], "description": "Mask blend mode."],
-                    "feather": ["type": "number", "description": "Feather blur radius in pixels."],
-                    "expansion": ["type": "number", "description": "Expansion/contraction in pixels."],
-                    "isInverted": ["type": "boolean", "description": "Invert mask selection."],
+                    "clipId": ["type": "string", "description": "Clip id from get_timeline."],
+                    "blendMode": ["type": "string", "description": "How this mask blends with masks below it: add, subtract, intersect, difference. Default 'add'."],
+                    "feather": ["type": "number", "description": "Feather amount in pixels, default 0."],
+                    "expansion": ["type": "number", "description": "Expansion/contraction amount in pixels, default 0."],
+                    "isInverted": ["type": "boolean", "description": "Invert the mask, default false."]
                 ],
                 required: ["clipId"]
+            )
+        ),
+        AgentTool(
+            name: .applyTrackMatte,
+            description: "Applies a track matte to a clip using another clip as the source. The target clip takes its transparency from the matte clip's alpha or luma channel. Undoable.",
+            inputSchema: objectSchema(
+                properties: [
+                    "clip_id": ["type": "string", "description": "The clip to apply the matte to."],
+                    "matte_clip_id": ["type": "string", "description": "The clip to use as the matte source."],
+                    "mode": ["type": "string", "description": "The channel to use from the matte clip: alpha, luma, invertedAlpha, invertedLuma."]
+                ],
+                required: ["clip_id", "matte_clip_id", "mode"]
             )
         ),
         AgentTool(
@@ -1217,6 +1231,17 @@ enum ToolDefinitions {
                     "remove": ["type": "array", "items": ["type": "string"], "description": "Effect type ids to remove from the clips."],
                 ],
                 required: ["clipIds"]
+            )
+        ),
+        AgentTool(
+            name: .setAdjustmentLayer,
+            description: "Turn a clip into an adjustment layer. Adjustment layers don't render their own pixels; instead, they apply their effects (and only their effects) to all clips on tracks below them. You can toggle this on any video, image, or solid clip. Undoable.",
+            inputSchema: objectSchema(
+                properties: [
+                    "clip_id": ["type": "string", "description": "The clip to turn into an adjustment layer."],
+                    "enabled": ["type": "boolean", "description": "True to make it an adjustment layer, false to revert to a normal clip."]
+                ],
+                required: ["clip_id", "enabled"]
             )
         ),
         AgentTool(

@@ -69,4 +69,22 @@ extension ToolExecutor {
         }
         return mutationResult(editor, since: snapshot, touched: input.clipIds)
     }
+
+    func setAdjustmentLayer(_ editor: EditorViewModel, _ args: [String: Any]) async throws -> ToolResult {
+        guard let clipId = args["clip_id"] as? String else {
+            throw ToolError("set_adjustment_layer: missing clip_id")
+        }
+        guard let enabled = args["enabled"] as? Bool else {
+            throw ToolError("set_adjustment_layer: missing enabled")
+        }
+        
+        let snapshot = timelineSnapshot(editor)
+        editor.undo.perform(enabled ? "Enable Adjustment Layer" : "Disable Adjustment Layer") {
+            if let loc = editor.findClip(id: clipId) {
+                editor.timeline.tracks[loc.trackIndex].clips[loc.clipIndex].isAdjustmentLayer = enabled
+            }
+        }
+        
+        return mutationResult(editor, since: snapshot, touched: [clipId])
+    }
 }

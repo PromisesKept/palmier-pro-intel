@@ -130,6 +130,13 @@ extension Track {
         )
     }
 }
+enum TrackMatteMode: String, Codable, Sendable, Equatable {
+    case alpha
+    case luma
+    case invertedAlpha
+    case invertedLuma
+}
+
 
 struct Clip: Codable, Sendable, Equatable, Identifiable {
     var id: String = UUID().uuidString
@@ -182,6 +189,10 @@ struct Clip: Codable, Sendable, Equatable, Identifiable {
 
     /// How this clip composites over the tracks below it. nil = normal (source-over).
     var blendMode: BlendMode?
+    var isAdjustmentLayer: Bool = false
+    var isHoldout: Bool = false
+    var trackMatteId: String?
+    var trackMatteMode: TrackMatteMode?
 
     private enum CodingKeys: String, CodingKey {
         case id, mediaRef, mediaType, sourceClipType, startFrame, durationFrames
@@ -192,6 +203,7 @@ struct Clip: Codable, Sendable, Equatable, Identifiable {
         case textFillMode
         case opacityTrack, positionTrack, scaleTrack, rotationTrack, cropTrack, volumeTrack
         case effects, blendMode
+        case isAdjustmentLayer, isHoldout, trackMatteId, trackMatteMode
     }
 
     /// Frame where this clip ends on the timeline
@@ -485,7 +497,11 @@ extension Clip {
             cropTrack: try? c.decode(KeyframeTrack<Crop>.self, forKey: .cropTrack),
             volumeTrack: try? c.decode(KeyframeTrack<Double>.self, forKey: .volumeTrack),
             effects: try? c.decode([Effect].self, forKey: .effects),
-            blendMode: try? c.decode(BlendMode.self, forKey: .blendMode)
+            blendMode: try? c.decode(BlendMode.self, forKey: .blendMode),
+            isAdjustmentLayer: (try? c.decode(Bool.self, forKey: .isAdjustmentLayer)) ?? false,
+            isHoldout: (try? c.decode(Bool.self, forKey: .isHoldout)) ?? false,
+            trackMatteId: try? c.decode(String.self, forKey: .trackMatteId),
+            trackMatteMode: try? c.decode(TrackMatteMode.self, forKey: .trackMatteMode)
         )
     }
 }

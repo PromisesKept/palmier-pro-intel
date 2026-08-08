@@ -41,4 +41,30 @@ extension ToolExecutor {
 
         return "Successfully added Vector Mask '\(maskId)' (mode=\(blendMode.rawValue), feather=\(feather)px, expansion=\(expansion)px) to clip '\(clipId)'."
     }
+
+    func applyTrackMatte(_ editor: EditorViewModel, _ args: [String: Any]) async throws -> String {
+        guard let clipId = args["clip_id"] as? String else {
+            throw ToolError("apply_track_matte: missing clip_id")
+        }
+        guard let matteId = args["matte_clip_id"] as? String else {
+            throw ToolError("apply_track_matte: missing matte_clip_id")
+        }
+        guard let modeStr = args["mode"] as? String, let mode = TrackMatteMode(rawValue: modeStr) else {
+            throw ToolError("apply_track_matte: missing or invalid mode. Must be one of: alpha, luma, invertedAlpha, invertedLuma")
+        }
+        
+        guard let _ = editor.findClip(id: matteId) else {
+            throw ToolError("apply_track_matte: matte clip not found")
+        }
+
+        editor.undo.perform("Apply Track Matte") {
+            if let loc = editor.findClip(id: clipId) {
+                editor.timeline.tracks[loc.trackIndex].clips[loc.clipIndex].trackMatteId = matteId
+                editor.timeline.tracks[loc.trackIndex].clips[loc.clipIndex].trackMatteMode = mode
+            }
+        }
+        editor.notifyTimelineChanged()
+
+        return "Successfully applied track matte '\(matteId)' to clip '\(clipId)' with mode '\(modeStr)'."
+    }
 }
