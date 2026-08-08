@@ -1,125 +1,263 @@
-# Palmier Pro — Motion Design & Compositing Suite Status Report
+# Palmier Pro — Motion Design & Compositing Suite
 
-> **Current Architecture**: Swift 6.2, SwiftUI + AppKit, AVFoundation, Metal, Core Image, Vision AI.  
-> **Target OS**: macOS 26.0+ (Apple Silicon arm64).
-
----
-
-## 📊 Summary Overview
-
-| Category | Total Features | Status | Release Target |
-| :--- | :---: | :---: | :---: |
-| **Motion Tracking & Paths** | 2 | ✅ 100% Completed | Production (v1.0) |
-| **Graph Editor & Curve Easing** | 1 | ✅ 100% Completed | Production (v1.0) |
-| **Shape System & Repeaters** | 2 | ✅ 100% Completed | Production (v1.0) |
-| **Parenting, Null Objects & IK** | 1 | ✅ 100% Completed | Production (v1.0) |
-| **Expressions & Procedural Anim** | 1 | ✅ 100% Completed | Production (v1.0) |
-| **Motion Blur & Shutter** | 1 | ✅ 100% Completed | Production (v1.0) |
-| **Vector Masks & AI Rotoscoping** | 2 | ✅ 100% Completed | Production (v1.0) |
-| **2D Particle System** | 1 | ✅ 100% Completed | Production (v1.0) |
-| **Advanced Text & Kinetic Typography** | 1 | ✅ 100% Completed | Production (v1.0) |
-| **AI Agent Automation & Tools** | 1 | ✅ 100% Completed | Production (v1.0) |
+> **Architecture**: Swift 6.2 · SwiftUI + AppKit · AVFoundation · Metal · Core Image · Vision AI  
+> **Target**: macOS 26.0+ · Apple Silicon arm64 · Non-sandboxed
 
 ---
 
-## 🛠 Detailed Feature Matrix & Implementation Status
+## Feature Status Matrix
 
-### 1. Motion Tracking & Stabilization
-* **Status**: ✅ **Completed** (Committed & Verified)
-* **Core Capabilities**:
-  * Point, Planar, and Object Tracking via Vision Framework.
-  * Automatic Video Stabilization (Translation, Scale, Rotation).
-  * Direct Linking of Text, Graphics, Stickers, or Null Objects to tracked points.
+| # | Feature | Status | Tier |
+| :---: | :--- | :---: | :---: |
+| 01 | Motion Tracking | ✅ Done | — |
+| 02 | Motion Paths (Bézier) | ✅ Done | — |
+| 03 | Graph Editor 2.0 | ✅ Done | — |
+| 04 | Shape Layers & Primitives | ✅ Done | — |
+| 05 | Shape Animation & Repeaters | ✅ Done | — |
+| 06 | Parenting, Null Objects & IK | ✅ Done | — |
+| 07 | Expressions & Procedural Animation | ✅ Done | — |
+| 08 | Per-Layer Motion Blur & Shutter | ✅ Done | — |
+| 09 | Advanced Vector Masks | ✅ Done | — |
+| 10 | AI Rotoscoping (person segmentation) | ✅ Done | — |
+| 11 | 2D Particle System | ✅ Done | — |
+| 12 | Advanced Text Animator & Text-on-Path | ✅ Done | — |
+| 13 | AI Motion Agent (Chat Tools) | ✅ Done | — |
+| 14 | 2.5D / 3D Compositing & Camera System | 🔴 Not started | Tier 1 |
+| 15 | Advanced Effects Engine | 🔴 Not started | Tier 1 |
+| 16 | Advanced Compositing Stack | 🔴 Not started | Tier 1 |
+| 17 | Audio-Reactive Motion | 🟠 Not started | Tier 2 |
+| 18 | Advanced Rotoscoping (arbitrary objects) | 🟠 Not started | Tier 2 |
+| 19 | 3D Particle System | 🟠 Not started | Tier 2 |
+| 20 | Shape Modifier Stack | 🟡 Not started | Tier 3 |
+| 21 | Advanced Text Engine (variable fonts, warp) | 🟡 Not started | Tier 3 |
+| 22 | Deformers & Puppet Rigging | 🟡 Not started | Tier 3 |
+| 23 | AI Motion Director | 🟡 Not started | Tier 3 |
+
+---
+
+## Completed (01–13)
+
+### 01 · Motion Tracking & Stabilization
+* Point, Planar, Object Tracking via Vision Framework
+* Auto Stabilization (Translation / Scale / Rotation)
+* Link any clip or Null Object to tracked point
 * **Agent Tool**: `track_motion`
 
-### 2. Bezier Motion Paths & Auto-Orient
-* **Status**: ✅ **Completed** (Committed & Verified)
-* **Core Capabilities**:
-  * Custom Bézier curves for spatial animation paths.
-  * Tangent handles editing in Preview overlay.
-  * Auto-orient along curve direction (`orientToPath`).
-  * Path keyframe baking & Loop / Ping-Pong evaluation.
+### 02 · Bezier Motion Paths & Auto-Orient
+* Custom Bézier spatial paths with tangent handle editing
+* Auto-orient along curve direction (`orientToPath`)
+* Loop / Ping-Pong path evaluation & keyframe baking
 * **Agent Tool**: `set_motion_path`
 
-### 3. Graph Editor 2.0
-* **Status**: ✅ **Completed** (Committed & Verified)
-* **Core Capabilities**:
-  * Dual-mode Speed Graph & Value Graph editing.
-  * Custom Cubic Bézier curve handles ($C1, C2$).
-  * Easing presets: `Easy Ease`, `Ease In`, `Ease Out`, `Linear`, `Hold`.
-  * Curve Copy & Paste across parameters.
+### 03 · Graph Editor 2.0
+* Speed Graph & Value Graph dual modes
+* Cubic Bézier curve handles (C1, C2)
+* Easing presets: Easy Ease, Ease In, Ease Out, Linear, Hold
+* Curve Copy & Paste across parameters
 
-### 4. Shape Layers & Primitives
-* **Status**: ✅ **Completed** (Committed & Verified)
-* **Core Capabilities**:
-  * Vector Primitives: Rectangle, Ellipse, Polygon, Star.
-  * Solid Fill, Linear Gradient, Radial Gradient, and Custom Stroke.
-  * Dash & Gap stroke patterns, Round Corners support.
+### 04 · Shape Layers & Primitives
+* Rectangle, Ellipse, Polygon, Star
+* Solid Fill, Linear / Radial Gradient, Custom Stroke
+* Dash & Gap stroke patterns, Round Corners
 * **Agent Tool**: `add_shape`
 
-### 5. Shape Animation & Repeaters
-* **Status**: ✅ **Completed** (Committed & Verified)
-* **Core Capabilities**:
-  * Shape-to-Shape Bézier Path Morphing.
-  * Stroke Reveal & Trim Paths (`start`, `end`, `offset`).
-  * Linear, Radial, and Grid Repeaters with transform offsets per instance.
+### 05 · Shape Animation & Repeaters
+* Shape-to-Shape Bézier Path Morphing
+* Trim Paths & Stroke Reveal (`start`, `end`, `offset`)
+* Linear, Radial, Grid Repeaters with per-instance transforms
 * **Agent Tool**: `animate_shape`
 
-### 6. Parenting, Null Objects & IK Solver
-* **Status**: ✅ **Completed** (Committed & Verified)
-* **Core Capabilities**:
-  * Unlimited Multi-Level Parent-Child Hierarchy.
-  * Position, Scale, Rotation, and Anchor Point inheritance.
-  * Dedicated Invisible `Null Object` clips for rig control.
-  * 2-Bone Analytical Inverse Kinematics (IK) Solver.
+### 06 · Parenting, Null Objects & IK
+* Unlimited multi-level parent-child hierarchy
+* Position / Scale / Rotation / Anchor Point inheritance
+* Invisible Null Object clips for rig control
+* 2-Bone Analytical IK Solver
 * **Agent Tools**: `set_parent`, `add_null_object`, `solve_ik`
 
-### 7. Expressions & Procedural Animation
-* **Status**: ✅ **Completed** (Committed & Verified)
-* **Core Capabilities**:
-  * Procedural math functions: `wiggle(freq, amp)`, `loopOut(type)`, `bounce()`, `oscillate(speed, amp)`, `random()`, `noise()`.
-  * Custom Inspector Expression Controls: Slider, Angle, Checkbox, Color, Point.
+### 07 · Expressions & Procedural Animation
+* `wiggle(freq, amp)`, `loopOut(type)`, `bounce()`, `oscillate(speed, amp)`, `random()`, `noise()`
+* Inspector Expression Controls: Slider, Angle, Checkbox, Color, Point
 * **Agent Tools**: `set_expression`, `add_expression_control`
 
-### 8. Per-Layer Motion Blur & Shutter Controls
-* **Status**: ✅ **Completed** (Committed & Verified)
-* **Core Capabilities**:
-  * Per-clip toggle & global render switch.
-  * Adjustable Shutter Angle ($0^\circ \dots 720^\circ$) and Shutter Phase (offset).
-  * Adaptive Sampling (up to 32 samples per frame).
-  * Core Image `CIMotionBlur` directional rendering pipeline.
+### 08 · Per-Layer Motion Blur & Shutter
+* Per-clip toggle + global render switch
+* Shutter Angle 0°–720°, Shutter Phase offset
+* Adaptive Sampling (up to 32 samples/frame)
+* Core Image `CIMotionBlur` directional pipeline
 * **Agent Tool**: `apply_motion_blur`
 
-### 9. Advanced Vector Masks
-* **Status**: ✅ **Completed** (Committed & Verified)
-* **Core Capabilities**:
-  * Multiple Bézier vector masks per clip.
-  * Mask Feathering (`CIGaussianBlur`) & Mask Expansion (+/- pixels).
-  * Boolean Blend Modes: `Add`, `Subtract`, `Intersect`.
-  * Animated Mask Path keyframing.
+### 09 · Advanced Vector Masks
+* Multiple Bézier vector masks per clip
+* Feathering (`CIGaussianBlur`) & Expansion (±px)
+* Boolean blend modes: Add, Subtract, Intersect
+* Animated Mask Path keyframing
 * **Agent Tool**: `add_mask`
 
-### 10. AI Rotoscoping & Background Removal
-* **Status**: ✅ **Completed** (Committed & Verified)
-* **Core Capabilities**:
-  * Apple Vision `VNGeneratePersonSegmentationRequest` AI extraction.
-  * Edge Refinement: Erosion / Dilation & Gaussian Edge Softness.
-  * Automatic frame-by-frame tracking & object extraction.
+### 10 · AI Rotoscoping — Person Segmentation
+* `VNGeneratePersonSegmentationRequest` frame-by-frame
+* Edge refinement: Erosion / Dilation, Gaussian edge softness
 * **Agent Tool**: `apply_rotoscoping`
 
-### 11. 2D Particle Motion Graphics System
-* **Status**: ✅ **Completed** (Committed & Verified)
-* **Core Capabilities**:
-  * Particle Physics Engine: Emitter rate, velocity, gravity $\vec{g}$, wind $\vec{w}$, turbulence noise, attraction, collision boundaries.
-  * Ramps: Size over Life, Opacity over Life, Color over Life.
-  * Built-in Motion Design Presets: `Dust`, `Smoke`, `Sparks`, `Confetti`, `Snow`, `Rain`, `Fireflies`.
+### 11 · 2D Particle System
+* Physics: Emitter rate, velocity, gravity, wind, turbulence, attraction, collision
+* Ramps: Size / Opacity / Color over Life
+* Presets: Dust, Smoke, Sparks, Confetti, Snow, Rain, Fireflies
 * **Agent Tool**: `add_particle_system`
 
-### 12. Advanced Text Animator & Text-on-Path
-* **Status**: ✅ **Completed** (Committed & Verified)
-* **Core Capabilities**:
-  * Character Animator, Character Offset, Per-Character Randomizer.
-  * Letter Spacing & Line Spacing keyframing.
-  * Text-on-Path: Auto-orient text along Bézier curves and vector mask paths.
-  * Kinetic Typography Presets: `Word Reveal`, `Pop`, `Highlight`, `Warp`, `Morph`.
+### 12 · Advanced Text Animator & Text-on-Path
+* Character Animator, Character Offset, Per-Character Randomizer
+* Letter Spacing & Line Spacing keyframing
+* Text-on-Path along Bézier curves & mask paths
+* Kinetic Typography Presets: Word Reveal, Pop, Highlight, Warp, Morph
 * **Agent Tool**: `set_text_animation`
+
+### 13 · AI Motion Agent — Chat Tools
+* 14 agent tools dispatched over GLM / Claude / GPT via BYOK
+* Tools: `get_timeline`, `set_keyframes`, `set_clip_properties`, `add_shape`, `animate_shape`, `set_expression`, `apply_motion_blur`, `track_motion`, `set_motion_path`, `add_mask`, `apply_rotoscoping`, `add_particle_system`, `set_text_animation`, `solve_ik`
+* Unrestricted model selection when any BYOK key is configured
+
+---
+
+## Roadmap
+
+### 🔴 Tier 1 — Largest Missing Blocks
+
+#### 14 · 2.5D / 3D Compositing & Camera System
+The most significant architectural gap.
+
+* 3D Layer toggle (X/Y/Z position, rotation, anchor)
+* Perspective Camera with FOV & Zoom
+* Camera DOF / Focus Distance
+* Z-depth sorting & layer ordering
+* 2.5D parallax
+* 3D Null Objects
+* Camera Shake, Camera Rig
+* Multiple simultaneous cameras
+
+#### 15 · Advanced Effects Engine
+A composable FX architecture where every effect supports keyframes → curves → expressions → presets → AI:
+
+```
+Clip
+ └── Effects[]
+       ├── Blur
+       ├── Glow / Bloom
+       ├── Drop Shadow / Inner Shadow
+       ├── Colorize
+       ├── Displacement / Turbulence
+       ├── Noise / Fractal Noise
+       ├── Ripple / Wave
+       ├── Pixelate / Posterize / Sharpen
+       ├── Chromatic Aberration / RGB Split
+       ├── Lens Distortion / Vignette
+       ├── Film Grain / Glitch / Scanlines
+       └── Light Rays / Lens Flare
+```
+
+#### 16 · Advanced Compositing Stack
+Non-destructive, full compositing pipeline:
+
+* Alpha Matte, Luma Matte, Track Matte, Inverted Matte
+* Blend Modes: Multiply, Screen, Overlay, Soft Light, Hard Light, Color Dodge, Difference, Add
+* Pre-compose / Compound Composition
+* Adjustment Layers
+* Nested Compositions
+* Clipping, Alpha In / Alpha Out, Holdout Layers
+
+---
+
+### 🟠 Tier 2 — High Priority
+
+#### 17 · Audio-Reactive Motion
+Key for Shorts/Reels workflows:
+
+* Beat Detection & BPM Sync
+* Bass / Mid / Treble band analysis
+* Voice Energy extraction
+* Amplitude Envelope
+* Audio → Keyframes bake
+* Audio → Expression Control drive
+* Audio → Particle Emission
+* Audio → Camera Shake
+* Audio → Text Animation
+
+**Presets**: Beat Zoom, Beat Shake, Pulse, Bass Glow, Audio Typography
+
+#### 18 · Advanced Rotoscoping — Arbitrary Objects
+Extends person segmentation to any subject:
+
+* Arbitrary object segmentation (cars, products, animals)
+* Object tracking + roto combined
+* Hair & edge-aware matting
+* Motion-aware temporally consistent masks
+* Manual brush correction
+* Foreground / Background refinement
+* AI object selection by click
+
+#### 19 · 3D Particle System
+Extends the 2D system into Z-space:
+
+* Z-velocity, Z-depth, gravity, turbulence, attraction, collision
+* Particle trails, sprite textures, depth fade
+* Camera interaction & parallax
+* Full presets: Smoke, Fire, Sparks, Dust, Magic, Energy, Rain
+
+---
+
+### 🟡 Tier 3 — Premium Differentiators
+
+#### 20 · Shape Modifier Stack
+Ordered, non-destructive modifier pipeline:
+
+```
+Shape → Round Corners → Trim Paths → Turbulence
+      → Repeater → Twist → Transform → Stroke → Fill
+```
+
+Modifiers: Wiggle Paths, Roughen Paths, Offset Paths, Twist, Pucker & Bloat, Zig Zag, Merge Paths
+
+#### 21 · Advanced Text Engine
+* Text Box / Paragraph layout engine
+* Text Warp: Arc, Perspective, Fisheye
+* Per-letter 3D rotation
+* Per-line transforms & baseline animation
+* Text reveal by geometry (path clip)
+* Variable Fonts & font interpolation animation
+* RTL support & multilingual typography
+* Automatic caption layout engine
+
+#### 22 · Deformers & Puppet Rigging
+* Puppet Pins & Mesh Warp
+* Bézier Warp & Bend Modifier
+* Spring Joints, FK / IK switching
+* Twist Deformer
+* Enables character animation & organic motion
+
+#### 23 · AI Motion Director
+Converts natural language into a fully editable keyframe graph — not baked video:
+
+> *"Make this logo enter from the left with elastic overshoot in 12 frames."*  
+> → Position + Scale keyframes + Bézier curves + Motion Blur — all remain editable.
+
+> *"Make the camera movement cinematic."*  
+> → Camera path + easing + DOF values.
+
+> *"Animate this illustration like a premium tech commercial."*  
+> → Multi-layer keyframe structure with timing and curves.
+
+This is the core differentiator that separates Palmier Pro from traditional video editors.
+
+---
+
+## Completion Summary
+
+```
+✅ Done (01–13)       13 / 23   56%
+🔴 Tier 1 (14–16)     3 systems  — Camera · FX Engine · Compositing
+🟠 Tier 2 (17–19)     3 systems  — Audio Reactive · Roto · 3D Particles
+🟡 Tier 3 (20–23)     4 systems  — Modifiers · Text · Deformers · AI Director
+```
+
+> [!IMPORTANT]
+> The recommended next build sequence: **3D Camera System → Effects Engine → Advanced Compositing → Audio Reactive → 3D Particles → Deformers → AI Motion Director.**
+> These 7 systems transform Palmier Pro from "good editor with motion tools" into a full **Motion Design & Compositing Suite**.
