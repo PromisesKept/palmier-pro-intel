@@ -114,7 +114,7 @@ extension ToolExecutor {
         case .lottie: return try await readLottie(asset: asset, args: args)
         case .text: throw ToolError("Text clips are not stored as media assets.")
         case .sequence: throw ToolError("Sequences are timelines, not media assets. Use get_timeline.")
-        case .shape: throw ToolError("Shape layers are vector graphics, use set_clip_properties or get_timeline.")
+        case .shape, .nullObject: throw ToolError("Shape layers and null objects are composition objects, use set_clip_properties or get_timeline.")
         }
     }
 

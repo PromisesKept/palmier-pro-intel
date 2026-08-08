@@ -137,7 +137,7 @@ enum AppNotifications {
             case .audio: return L10n.string("\(count) audio clips are ready in Palmier Pro.")
             case .image: return L10n.string("\(count) images are ready in Palmier Pro.")
             case .text: return L10n.string("\(count) text clips are ready in Palmier Pro.")
-            case .lottie: return L10n.string("\(count) Lottie animations are ready in Palmier Pro.")
+            case .lottie, .shape, .nullObject: return L10n.string("\(count) animations are ready in Palmier Pro.")
             }
         }
         let name = assetName.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -147,7 +147,7 @@ enum AppNotifications {
         case .audio: return L10n.string("Your audio clip is ready.")
         case .image: return L10n.string("Your image is ready.")
         case .text: return L10n.string("Your text clip is ready.")
-        case .lottie: return L10n.string("Your Lottie animation is ready.")
+        case .lottie, .shape, .nullObject: return L10n.string("Your animation is ready.")
         }
     }
 }
