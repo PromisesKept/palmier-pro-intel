@@ -69,11 +69,10 @@ final class AgentService {
     var availableModels: [AgentModel] { AgentModel.allCases }
 
     func canSelectModel(_ candidate: AgentModel) -> Bool {
-        !candidate.requiresPaidHostedPlan
-            || AccountService.shared.isPaid
-            || !credentials[candidate.provider].isEmpty
-            || hasGoogleKey
-            || hasGLMKey
+        if hasGLMKey || hasGoogleKey || !credentials[candidate.provider].isEmpty {
+            return true
+        }
+        return !candidate.requiresPaidHostedPlan || AccountService.shared.isPaid
     }
 
     var activeBYOKProvider: AgentProvider? {
