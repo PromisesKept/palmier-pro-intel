@@ -61,6 +61,8 @@ enum ToolName: String, CaseIterable, Sendable {
     case setParent = "set_parent"
     case addNullObject = "add_null_object"
     case solveIK = "solve_ik"
+    case setExpression = "set_expression"
+    case addExpressionControl = "add_expression_control"
 
     // Color & effects
     case applyColor = "apply_color"
@@ -1012,6 +1014,31 @@ enum ToolDefinitions {
                     "length2": ["type": "number", "description": "Bone 2 length."],
                 ],
                 required: ["bone1ClipId", "bone2ClipId", "targetX", "targetY"]
+            )
+        ),
+        AgentTool(
+            name: .setExpression,
+            description: "Attach procedural math expressions to clip properties: `wiggle(freq, amp)`, `loopOut('cycle')`, `bounce()`, `oscillate(freq, amp)`, `random(min, max)`, `noise(t)`. Pass `clipId`, `property` ('position', 'rotation', 'scale', 'opacity'), and `expression` string.",
+            inputSchema: objectSchema(
+                properties: [
+                    "clipId": ["type": "string", "description": "Target clip ID."],
+                    "property": ["type": "string", "description": "Property name (position, rotation, scale, opacity)."],
+                    "expression": ["type": "string", "description": "Procedural expression formula, e.g. 'wiggle(3, 15)'."],
+                ],
+                required: ["clipId", "property", "expression"]
+            )
+        ),
+        AgentTool(
+            name: .addExpressionControl,
+            description: "Add a visual Expression Control handle (Slider, Angle, Checkbox, Color, Point) to a clip for interactive parameter tuning. Pass `clipId`, `name`, `type` ('slider', 'angle', 'checkbox', 'color', 'point'), and `defaultValue`.",
+            inputSchema: objectSchema(
+                properties: [
+                    "clipId": ["type": "string", "description": "Target clip ID."],
+                    "name": ["type": "string", "description": "Control display label."],
+                    "type": ["type": "string", "enum": ["slider", "angle", "checkbox", "color", "point"], "description": "Control type."],
+                    "defaultValue": ["type": "number", "description": "Default numeric value."],
+                ],
+                required: ["clipId", "name"]
             )
         ),
         AgentTool(

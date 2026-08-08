@@ -541,7 +541,7 @@ extension ClipType {
         case .text: AppTheme.TrackColor.text
         case .lottie: AppTheme.TrackColor.lottie
         case .sequence: AppTheme.TrackColor.sequence
-        case .shape: AppTheme.TrackColor.text
+        case .shape, .nullObject: AppTheme.TrackColor.text
         }
     }
 
