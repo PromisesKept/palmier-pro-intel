@@ -17,11 +17,11 @@ extension ToolExecutor {
                 var clip = editor.timeline.tracks[loc.trackIndex].clips[loc.clipIndex]
                 
                 if let duration = drawOnDuration {
-                    let totalFrames = Int((duration * editor.timeline.fps).rounded())
+                    let totalFrames = Int((duration * Double(editor.timeline.fps)).rounded())
                     var cropKeyframes: [Keyframe<Crop>] = []
                     for f in 0...totalFrames {
                         let progress = Double(f) / Double(totalFrames)
-                        cropKeyframes.append(Keyframe(offsetFrame: f, value: Crop(right: 1.0 - progress)))
+                        cropKeyframes.append(Keyframe(frame: f, value: Crop(right: 1.0 - progress)))
                     }
                     clip.cropTrack = KeyframeTrack(keyframes: cropKeyframes)
                 }

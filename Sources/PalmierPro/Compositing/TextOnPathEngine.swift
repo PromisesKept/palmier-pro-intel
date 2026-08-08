@@ -22,7 +22,7 @@ public enum TextOnPathEngine {
         var transforms: [CharacterGlyphTransform] = []
         let charCount = text.count
         let characters = Array(text)
-        let motionPath = MotionPath(isEnabled: true, autoOrient: true, loopMode: .once, points: pathPoints)
+        let motionPath = MotionPath(points: pathPoints, autoOrient: true, loopMode: .once)
 
         for (i, char) in characters.enumerated() {
             let t = Double(i) / Double(max(1, charCount - 1))

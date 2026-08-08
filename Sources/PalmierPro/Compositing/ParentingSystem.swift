@@ -1,9 +1,9 @@
 import CoreGraphics
 import Foundation
 
-public enum ParentingSystem {
+enum ParentingSystem {
     /// Computes the accumulated world Transform for a clip by traversing parent hierarchy
-    public static func computeWorldTransform(for clip: Clip, in timeline: Timeline) -> Transform {
+    static func computeWorldTransform(for clip: Clip, in timeline: Timeline) -> Transform {
         var currentTransform = clip.transform
         var currentParentId = clip.parentId
         var visitedIds = Set<String>([clip.id])

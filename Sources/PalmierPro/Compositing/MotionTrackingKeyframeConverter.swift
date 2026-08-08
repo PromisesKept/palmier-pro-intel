@@ -1,21 +1,19 @@
 import CoreGraphics
 import Foundation
 
-public enum MotionTrackingKeyframeConverter {
-    /// Bakes motion tracking points into position, scale, and rotation keyframe tracks for a target clip
-    public static func applyTrackingData(
-        _ trackingData: MotionTrackingData,
+enum MotionTrackingKeyframeConverter {
+    /// Generates keyframe tracks on clip to match motion tracking data
+    static func applyTracking(
+        trackingData: MotionTrackingData,
         to clip: inout Clip,
         fps: Double = 30.0
     ) {
-        guard !trackingData.points.isEmpty else { return }
+        guard let firstPoint = trackingData.points.first else { return }
+        let initialCenter = firstPoint.center
+        let initialSize = firstPoint.size
 
         var posKeyframes: [Keyframe<AnimPair>] = []
         var scaleKeyframes: [Keyframe<AnimPair>] = []
-
-        let initialPoint = trackingData.points.first!
-        let initialCenter = initialPoint.center
-        let initialSize = initialPoint.size
 
         for pt in trackingData.points {
             let offsetFrame = Int((pt.timeSeconds * fps).rounded())
@@ -24,15 +22,15 @@ public enum MotionTrackingKeyframeConverter {
                 // Delta from initial center position
                 let dx = pt.center.x - initialCenter.x + trackingData.offset.x
                 let dy = pt.center.y - initialCenter.y + trackingData.offset.y
-                let pos = AnimPair(x: clip.transform.topLeftX + dx, y: clip.transform.topLeftY + dy)
-                posKeyframes.append(Keyframe(offsetFrame: offsetFrame, value: pos))
+                let pos = AnimPair(a: clip.transform.centerX + dx, b: clip.transform.centerY + dy)
+                posKeyframes.append(Keyframe(frame: offsetFrame, value: pos))
             }
 
             if trackingData.attachScale, initialSize.width > 0, initialSize.height > 0 {
                 let scaleX = clip.transform.scaleX * (pt.size.width / initialSize.width)
                 let scaleY = clip.transform.scaleY * (pt.size.height / initialSize.height)
-                let scale = AnimPair(x: scaleX, y: scaleY)
-                scaleKeyframes.append(Keyframe(offsetFrame: offsetFrame, value: scale))
+                let scale = AnimPair(a: scaleX, b: scaleY)
+                scaleKeyframes.append(Keyframe(frame: offsetFrame, value: scale))
             }
         }
 
@@ -45,7 +43,7 @@ public enum MotionTrackingKeyframeConverter {
     }
 
     /// Applies camera stabilization offsets to smooth out video camera shake
-    public static func applyStabilization(
+    static func applyStabilization(
         trackingData: MotionTrackingData,
         to clip: inout Clip,
         fps: Double = 30.0
@@ -62,10 +60,10 @@ public enum MotionTrackingKeyframeConverter {
             let offsetFrame = Int((pt.timeSeconds * fps).rounded())
             if let (dx, dy) = offsets[pt.frameIndex] {
                 let pos = AnimPair(
-                    x: clip.transform.topLeftX + dx,
-                    y: clip.transform.topLeftY + dy
+                    a: clip.transform.centerX + dx,
+                    b: clip.transform.centerY + dy
                 )
-                posKeyframes.append(Keyframe(offsetFrame: offsetFrame, value: pos))
+                posKeyframes.append(Keyframe(frame: offsetFrame, value: pos))
             }
         }
 
