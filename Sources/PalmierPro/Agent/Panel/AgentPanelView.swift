@@ -157,6 +157,10 @@ struct AgentPanelView: View {
                     ExternalAgentLogo(agent: .claude, size: AppTheme.IconSize.xs)
                 case .openAI:
                     ProviderLogo(iconKey: "openai", size: AppTheme.IconSize.xs)
+                case .glm:
+                    Image(systemName: "cpu")
+                        .font(.system(size: AppTheme.FontSize.xs))
+                        .foregroundStyle(AppTheme.Text.secondaryColor)
                 }
             }
         }
@@ -655,6 +659,13 @@ private extension AgentProvider {
                 L10n.string("Streaming through your OpenAI API key (BYOK)"),
                 L10n.string("Add an OpenAI API key or credits to use this model."),
                 L10n.string("or add your own OpenAI key")
+            )
+        case .glm:
+            (
+                L10n.string("using GLM API key"),
+                L10n.string("Streaming through your GLM API key (BYOK)"),
+                L10n.string("Add a GLM API key in Settings to use this model."),
+                L10n.string("or add your own GLM key")
             )
         }
     }

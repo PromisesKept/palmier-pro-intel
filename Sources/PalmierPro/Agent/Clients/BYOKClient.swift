@@ -39,6 +39,9 @@ struct BYOKClient: AgentClient {
             request.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
         case .openAI:
             request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
+        case .glm:
+            request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
+            request.setValue(apiKey, forHTTPHeaderField: "x-api-key")
         }
         request.httpBody = try JSONSerialization.data(
             withJSONObject: settings.requestBody(system: system, tools: tools, messages: messages),
@@ -57,6 +60,8 @@ struct BYOKClient: AgentClient {
             URL(string: "https://api.anthropic.com/v1/messages")!
         case .openAI:
             URL(string: "https://api.openai.com/v1/responses")!
+        case .glm:
+            URL(string: "https://api.z.ai/api/anthropic/v1/messages")!
         }
     }
 }

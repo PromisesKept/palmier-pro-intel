@@ -382,6 +382,13 @@ extension AgentProvider {
                 "sk-…",
                 URL(string: "https://platform.openai.com/api-keys")!
             )
+        case .glm:
+            (
+                L10n.string("GLM API Key (Zhipu AI)"),
+                L10n.string("Get GLM API key"),
+                "glm-…",
+                URL(string: "https://open.bigmodel.cn/usercenter/apikeys")!
+            )
         }
     }
 }

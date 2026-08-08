@@ -105,6 +105,9 @@ final class AgentService {
             hasPaidPlan: AccountService.shared.isPaid
         ) {
         case .direct:
+            if settings.model.provider == .glm {
+                return GLMClient(apiKey: credentials[.glm], modelName: settings.model.rawValue)
+            }
             return BYOKClient(
                 apiKey: credentials[settings.model.provider],
                 settings: settings

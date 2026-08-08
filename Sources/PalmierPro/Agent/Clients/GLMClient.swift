@@ -168,7 +168,7 @@ struct GLMClient: AgentClient {
             throw AgentServiceError.upstream("Missing GLM API key")
         }
 
-        let modelEnum = AgentModel.sonnet5
+        let modelEnum = AgentModel(rawValue: modelName) ?? .glm52
         Log.agent.notice("GLMClient connecting endpoint=\(Self.endpoint.absoluteString) model=\(modelEnum.rawValue) keyPrefix=\(apiKey.prefix(6))... len=\(apiKey.count) messagesCount=\(messages.count)")
 
         var request = URLRequest(url: Self.endpoint, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 60)

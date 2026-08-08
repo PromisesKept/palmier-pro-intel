@@ -7,11 +7,13 @@ extension Notification.Name {
 enum AgentProvider: String, CaseIterable, Sendable {
     case anthropic
     case openAI
+    case glm
 
     var displayName: String {
         switch self {
         case .anthropic: "Anthropic"
         case .openAI: "OpenAI"
+        case .glm: "Zhipu AI GLM"
         }
     }
 
@@ -19,10 +21,14 @@ enum AgentProvider: String, CaseIterable, Sendable {
         switch self {
         case .anthropic: ("anthropic-api-key", "ANTHROPIC_API_KEY")
         case .openAI: ("openai-api-key", "OPENAI_API_KEY")
+        case .glm: ("glm-api-key", "GLM_API_KEY")
         }
     }
 
     fileprivate var storedAPIKey: String {
+        if self == .glm {
+            return GLMKeychain.load() ?? ""
+        }
         #if DEBUG
         let environmentValue = ProcessInfo.processInfo.environment[credentialStorage.environment]?
             .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
@@ -38,7 +44,9 @@ enum AgentProvider: String, CaseIterable, Sendable {
 
     @concurrent
     func setAPIKey(_ key: String?) async {
-        if let key {
+        if self == .glm {
+            if let key { GLMKeychain.save(key) } else { GLMKeychain.delete() }
+        } else if let key {
             KeychainStore.save(key, account: credentialStorage.account)
         } else {
             KeychainStore.delete(account: credentialStorage.account)
@@ -76,6 +84,9 @@ enum AgentModel: String, CaseIterable, Codable, Sendable {
     case luna = "gpt-5.6-luna"
     case terra = "gpt-5.6-terra"
     case sol = "gpt-5.6-sol"
+    case glm52 = "glm-5.2"
+    case glm45 = "glm-4.5"
+    case glm4Flash = "glm-4-flash"
 
     static let defaultModel: AgentModel = .terra
 
@@ -87,6 +98,9 @@ enum AgentModel: String, CaseIterable, Codable, Sendable {
         case .luna: "GPT-5.6 Luna"
         case .terra: "GPT-5.6 Terra"
         case .sol: "GPT-5.6 Sol"
+        case .glm52: "GLM-5.2"
+        case .glm45: "GLM-4.5"
+        case .glm4Flash: "GLM-4 Flash"
         }
     }
 
@@ -94,6 +108,7 @@ enum AgentModel: String, CaseIterable, Codable, Sendable {
         switch self {
         case .sonnet5, .opus5, .fable5: .anthropic
         case .luna, .terra, .sol: .openAI
+        case .glm52, .glm45, .glm4Flash: .glm
         }
     }
 
@@ -113,6 +128,8 @@ enum AgentModel: String, CaseIterable, Codable, Sendable {
             [.low, .medium, .high, .xHigh, .max]
         case .openAI:
             AgentReasoningEffort.allCases
+        case .glm:
+            [.low, .medium, .high]
         }
     }
 
@@ -324,6 +341,14 @@ extension AgentRunSettings {
                 tools: tools,
                 messages: messages
             )
+        case .glm:
+            AnthropicRequestBody.build(
+                model: model,
+                reasoningEffort: reasoningEffort,
+                system: system,
+                tools: tools,
+                messages: messages
+            )
         }
     }
 }
@@ -334,7 +359,7 @@ extension AgentProvider {
         continuation: AsyncThrowingStream<AgentStreamEvent, Error>.Continuation
     ) async throws {
         switch self {
-        case .anthropic:
+        case .anthropic, .glm:
             try await AnthropicSSE.parse(bytes: bytes, continuation: continuation)
         case .openAI:
             try await OpenAISSE.parse(bytes: bytes, continuation: continuation)
