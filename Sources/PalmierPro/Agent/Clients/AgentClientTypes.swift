@@ -269,7 +269,7 @@ func makeAgentStream(
         AsyncThrowingStream<AgentStreamEvent, Error>.Continuation
     ) async throws -> Void
 ) -> AsyncThrowingStream<AgentStreamEvent, Error> {
-    AsyncThrowingStream { continuation in
+    return AsyncThrowingStream { continuation in
         let task = Task {
             do {
                 try await operation(continuation)
@@ -279,13 +279,6 @@ func makeAgentStream(
             }
         }
         continuation.onTermination = { _ in task.cancel() }
-    }
-
-    static func parse(
-        bytes: URLSession.AsyncBytes,
-        continuation: AsyncThrowingStream<AnthropicStreamEvent, Error>.Continuation
-    ) async throws {
-        try await parse(lines: bytes.lines, continuation: continuation)
     }
 }
 

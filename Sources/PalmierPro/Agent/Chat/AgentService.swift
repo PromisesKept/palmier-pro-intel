@@ -51,7 +51,7 @@ final class AgentService {
         !(GLMKeychain.load() ?? "").isEmpty
     }
 
-    var hasApiKey: Bool { !apiKey.isEmpty || hasGoogleKey || hasGLMKey }
+    var hasApiKey: Bool { !(credentials[.anthropic] ?? "").isEmpty || hasGoogleKey || hasGLMKey }
 
     var route: AgentRoute {
         AgentRouting.route(

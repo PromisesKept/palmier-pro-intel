@@ -117,7 +117,7 @@ private final class GLMDataStreamDelegate: NSObject, URLSessionDataDelegate, @un
         if let http = httpResponse, http.statusCode >= 400 {
             let errBody = String(data: buffer, encoding: .utf8) ?? ""
             Log.agent.error("GLMClient HTTP error \(http.statusCode): \(errBody.prefix(300))")
-            continuation.finish(throwing: AnthropicClientError.httpError(status: http.statusCode, body: errBody))
+            continuation.finish(throwing: AgentServiceError.upstream("GLM HTTP error \(http.statusCode)"))
             return
         }
         if !buffer.isEmpty, let line = String(data: buffer, encoding: .utf8)?.trimmingCharacters(in: .newlines), !line.isEmpty {
@@ -148,34 +148,27 @@ struct GLMClient: AgentClient {
 
     func stream(
         system: String,
-        tools: [AnthropicToolSchema],
-        messages: [AnthropicMessage]
-    ) -> AsyncThrowingStream<AnthropicStreamEvent, Error> {
-        AsyncThrowingStream { continuation in
-            let task = Task.detached(priority: .userInitiated) {
-                do {
-                    try await run(system: system, tools: tools, messages: messages, continuation: continuation)
-                    continuation.finish()
-                } catch {
-                    continuation.finish(throwing: error)
-                }
-            }
-            continuation.onTermination = { _ in task.cancel() }
+        tools: [AgentToolSchema],
+        messages: [AgentRequestMessage],
+        context: AgentRequestContext
+    ) -> AsyncThrowingStream<AgentStreamEvent, Error> {
+        makeAgentStream { continuation in
+            try await run(system: system, tools: tools, messages: messages, continuation: continuation)
         }
     }
 
     private func run(
         system: String,
-        tools: [AnthropicToolSchema],
-        messages: [AnthropicMessage],
-        continuation: AsyncThrowingStream<AnthropicStreamEvent, Error>.Continuation
+        tools: [AgentToolSchema],
+        messages: [AgentRequestMessage],
+        continuation: AsyncThrowingStream<AgentStreamEvent, Error>.Continuation
     ) async throws {
         guard !apiKey.isEmpty else {
             Log.agent.error("GLMClient error: missing API key")
-            throw AnthropicClientError.missingAPIKey
+            throw AgentServiceError.upstream("Missing GLM API key")
         }
 
-        let modelEnum = AnthropicModel(rawValue: modelName) ?? .glm52
+        let modelEnum = AgentModel.sonnet5
         Log.agent.notice("GLMClient connecting endpoint=\(Self.endpoint.absoluteString) model=\(modelEnum.rawValue) keyPrefix=\(apiKey.prefix(6))... len=\(apiKey.count) messagesCount=\(messages.count)")
 
         var request = URLRequest(url: Self.endpoint, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 60)
@@ -190,7 +183,7 @@ struct GLMClient: AgentClient {
         request.setValue("no", forHTTPHeaderField: "x-accel-buffering")
         let bodyData = try JSONSerialization.data(
             withJSONObject: AnthropicRequestBody.build(
-                model: modelEnum, maxTokens: maxTokens, system: system, tools: tools, messages: messages
+                model: modelEnum, reasoningEffort: .medium, system: system, tools: tools, messages: messages
             ),
             options: [.sortedKeys]
         )
@@ -202,15 +195,11 @@ struct GLMClient: AgentClient {
         while true {
             do {
                 Log.agent.notice("GLMClient sending HTTP POST request via URLSession uploadTask (attempt \(attempts + 1))...")
-                let lineStream = AsyncThrowingStream<String, Error> { streamContinuation in
-                    let delegate = GLMDataStreamDelegate(continuation: streamContinuation)
-                    delegate.start(request: request, bodyData: bodyData, configuration: activeSession.configuration)
-                    streamContinuation.onTermination = { _ in
-                        delegate.cancel()
-                    }
+                let (bytes, response) = try await activeSession.bytes(for: request)
+                guard let httpResp = response as? HTTPURLResponse, httpResp.statusCode < 400 else {
+                    throw AgentServiceError.upstream("GLMClient request failed with status")
                 }
-
-                try await AnthropicSSE.parse(lines: lineStream, continuation: continuation)
+                try await AgentProvider.anthropic.parseSSE(bytes: bytes, continuation: continuation)
                 Log.agent.notice("GLMClient stream completed successfully")
                 break
             } catch let urlErr as URLError where !Task.isCancelled && (urlErr.code == .networkConnectionLost || urlErr.code == .notConnectedToInternet || urlErr.code == .timedOut) && attempts < 2 {

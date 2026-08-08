@@ -514,14 +514,7 @@ final class GenerationService {
 
         let jobId: String
         do {
-            if DirectGenerationBackend.canHandle(model: genInput.model) {
-                jobId = try await DirectGenerationBackend.submit(
-                    model: genInput.model,
-                    params: params
-                )
-            } else {
-                jobId = try await submit()
-            }
+            jobId = try await submit()
         } catch {
             let (code, message) = backendError(error)
             let expected: Set<String> = [

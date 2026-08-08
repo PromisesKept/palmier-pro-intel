@@ -144,17 +144,6 @@ struct AgentPane: View {
         }
     }
 
-    private static func loadKey() async -> String {
-        await Task.detached(priority: .utility) {
-            AnthropicKeychain.load() ?? ""
-        }.value
-    }
-
-    private func mask(_ key: String) -> String {
-        guard key.count > 4 else { return String(repeating: "\u{2022}", count: 32) }
-        return String(repeating: "\u{2022}", count: 36) + key.suffix(4)
-    }
-
     private func mask(_ key: String) -> String {
         guard key.count > 4 else { return String(repeating: "\u{2022}", count: 32) }
         return String(repeating: "\u{2022}", count: 36) + key.suffix(4)

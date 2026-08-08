@@ -54,6 +54,7 @@ enum ToolName: String, CaseIterable, Sendable {
     case addTexts = "add_texts"
     case updateText = "update_text"
     case addCaptions = "add_captions"
+    case trackMotion = "track_motion"
 
     // Color & effects
     case applyColor = "apply_color"
@@ -900,6 +901,25 @@ enum ToolDefinitions {
                     "animation": ["type": "string", "enum": TextAnimation.Preset.agentValues, "description": "Caption animation preset. Omit for static captions; set only when the user asks for animation."],
                     "highlightColor": ["type": "string", "description": "Active-word hex."],
                 ])
+            )
+        ),
+        AgentTool(
+            name: .trackMotion,
+            description: "Track an object, feature point, planar surface, or camera motion across video frames using Apple Vision hardware acceleration. Attach tracked motion to any target clip (text, sticker, graphic, video) or compute camera stabilization keyframes. Pass `sourceClipId` for the video clip being tracked, `mode` (object, point, planar, stabilize), optional `targetClipId` to attach tracked keyframes to, and initial bounding box `boxX`, `boxY`, `boxWidth`, `boxHeight` (0...1 normalized coordinates).",
+            inputSchema: objectSchema(
+                properties: [
+                    "sourceClipId": ["type": "string", "description": "ID of the video clip to track."],
+                    "targetClipId": ["type": "string", "description": "ID of the target clip (text/sticker/overlay) to attach motion to."],
+                    "mode": ["type": "string", "enum": ["object", "point", "planar", "stabilize"], "description": "Tracking mode (default: object)."],
+                    "attachPosition": ["type": "boolean", "description": "Bind tracked position to target clip (default: true)."],
+                    "attachScale": ["type": "boolean", "description": "Bind tracked scale to target clip (default: true)."],
+                    "attachRotation": ["type": "boolean", "description": "Bind tracked rotation to target clip (default: false)."],
+                    "boxX": ["type": "number", "description": "Initial bounding box center X (0...1, default 0.4)."],
+                    "boxY": ["type": "number", "description": "Initial bounding box center Y (0...1, default 0.4)."],
+                    "boxWidth": ["type": "number", "description": "Initial bounding box width (0...1, default 0.2)."],
+                    "boxHeight": ["type": "number", "description": "Initial bounding box height (0...1, default 0.2)."],
+                ],
+                required: ["sourceClipId"]
             )
         ),
         AgentTool(
