@@ -20,7 +20,7 @@ final class TimelineInputController {
         case end
     }
 
-    private enum TrimEdge {
+    enum TrimEdge: Equatable {
         case left
         case right
     }
@@ -162,8 +162,8 @@ final class TimelineInputController {
 
         if let hit = hitTestClip(at: point, trackIndex: trackIndex, geometry: geometry) {
             let clip = editor.timeline.tracks[hit.trackIndex].clips[hit.clipIndex]
-            view.setHoveredClipId(clip.id)
             let rect = geometry.clipRect(for: clip, trackIndex: hit.trackIndex)
+            view.setHoveredClipId(ClipRenderer.supportsPrecisionControls(in: rect) ? clip.id : nil)
             let isShift = event.modifierFlags.contains(.shift)
             let isOption = event.modifierFlags.contains(.option)
             // Linked behavior is always on; Option is the per-drag override.
@@ -740,8 +740,8 @@ final class TimelineInputController {
 
         if let hit = hitTestClip(at: point, trackIndex: trackIndex, geometry: geometry) {
             let clip = editor.timeline.tracks[hit.trackIndex].clips[hit.clipIndex]
-            view.setHoveredClipId(clip.id)
             let rect = geometry.clipRect(for: clip, trackIndex: hit.trackIndex)
+            view.setHoveredClipId(ClipRenderer.supportsPrecisionControls(in: rect) ? clip.id : nil)
             let localX = point.x - rect.minX
             if let trimEdge = Self.trimEdge(localX: localX, clipWidth: rect.width) {
                 Self.trimCursor(for: trimEdge).set()
@@ -770,7 +770,8 @@ final class TimelineInputController {
         NSCursor.arrow.set()
     }
 
-    private static func trimEdge(localX: CGFloat, clipWidth: CGFloat) -> TrimEdge? {
+    static func trimEdge(localX: CGFloat, clipWidth: CGFloat) -> TrimEdge? {
+        guard ClipRenderer.supportsPrecisionControls(atWidth: clipWidth) else { return nil }
         if localX <= Trim.handleWidth { return .left }
         if localX >= clipWidth - Trim.handleWidth { return .right }
         return nil
@@ -801,10 +802,10 @@ final class TimelineInputController {
             bracket.line(to: NSPoint(x: capX, y: bracketBottom))
             bracket.lineCapStyle = .square
 
-            AppTheme.Background.base.setStroke()
+            AppTheme.MediaOverlay.background.setStroke()
             bracket.lineWidth = AppTheme.BorderWidth.thick + AppTheme.BorderWidth.thin
             bracket.stroke()
-            AppTheme.Status.error.setStroke()
+            AppTheme.MediaOverlay.error.setStroke()
             bracket.lineWidth = AppTheme.BorderWidth.thick
             bracket.stroke()
 
@@ -817,9 +818,9 @@ final class TimelineInputController {
             arrow.close()
             arrow.lineJoinStyle = .round
             arrow.lineWidth = AppTheme.BorderWidth.thick
-            AppTheme.Text.primary.setStroke()
+            AppTheme.MediaOverlay.primary.setStroke()
             arrow.stroke()
-            AppTheme.Status.error.setFill()
+            AppTheme.MediaOverlay.error.setFill()
             arrow.fill()
             return true
         }
@@ -841,10 +842,10 @@ final class TimelineInputController {
             }
             ticks.lineCapStyle = .square
 
-            AppTheme.Background.base.setStroke()
+            AppTheme.MediaOverlay.background.setStroke()
             ticks.lineWidth = AppTheme.BorderWidth.thick + AppTheme.BorderWidth.thin
             ticks.stroke()
-            AppTheme.Status.error.setStroke()
+            AppTheme.MediaOverlay.error.setStroke()
             ticks.lineWidth = AppTheme.BorderWidth.thick
             ticks.stroke()
 
@@ -859,9 +860,9 @@ final class TimelineInputController {
             arrow.close()
             arrow.lineJoinStyle = .round
             arrow.lineWidth = AppTheme.BorderWidth.thick
-            AppTheme.Text.primary.setStroke()
+            AppTheme.MediaOverlay.primary.setStroke()
             arrow.stroke()
-            AppTheme.Status.error.setFill()
+            AppTheme.MediaOverlay.error.setFill()
             arrow.fill()
             return true
         }
@@ -962,6 +963,7 @@ final class TimelineInputController {
 
     /// Returns true if a kf was added.
     private func addVolumeKeyframeOnClick(at point: NSPoint, clip: Clip, clipRect: NSRect) -> Bool {
+        guard ClipRenderer.supportsPrecisionControls(in: clipRect) else { return false }
         guard clip.durationFrames > 0 else { return false }
         let body = ClipRenderer.clipBodyRect(in: clipRect)
         guard body.contains(point) else { return false }
@@ -1211,9 +1213,9 @@ final class TimelineInputController {
 
     private func newTrackActionName(count: Int, isDuplicate: Bool) -> String {
         switch (isDuplicate, count) {
-        case (true, 1): return "Duplicate Clip to New Track"
-        case (true, _): return "Duplicate Clips to New Track"
-        default:        return "Move Clip to New Track"
+        case (true, 1): return L10n.string("Duplicate Clip to New Track")
+        case (true, _): return L10n.string("Duplicate Clips to New Track")
+        default:        return L10n.string("Move Clip to New Track")
         }
     }
 

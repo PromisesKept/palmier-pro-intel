@@ -2,22 +2,14 @@
   "changelogURL": "https://github.com/palmier-io/palmier-pro/releases",
   "entries": [
     {
-      "version": "0.6.15",
-      "date": "2026-07-26",
+      "version": "0.7.2",
+      "date": "2026-08-05",
       "sections": [
         {
-          "heading": "AI Features",
+          "heading": "New",
           "items": [
-            "Seed Audio 1.0: Generate music, multilingual speech, sound effects all in one model",
-            "Sonilo Music and Sound Effects: Create music and sound effects from a text prompt with Sonilo",
-            "More upscale controls: Many more video upscale options with ByteDance Upscaler and Topaz, including upscaling to 60 fps and 4k."
-          ]
-        },
-        {
-          "heading": "Improved",
-          "items": [
-            "Better media panel usability: Select, navigate, and delete multiple media browser items with standard Mac controls",
-            "New effect: Invert Colors in the Adjust inspector"
+            "New Video Models: Minimax H3 and Flux 3 are available on Palmier Pro. Flux 3 supports draft mode which is a faster and cheaper way to iterate",
+            "Agent can now swap media in your timeline"
           ]
         }
       ]

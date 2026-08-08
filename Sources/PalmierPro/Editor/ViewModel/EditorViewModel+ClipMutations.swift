@@ -65,10 +65,9 @@ extension EditorViewModel {
         withTimelineSwap(actionName: actionName) {
             // Pull moved clips off their source tracks first, so clearRegion on
             // the destinations never touches them.
-            for info in clipInfos {
-                if let loc = findClip(id: info.clip.id) {
-                    timeline.tracks[loc.trackIndex].clips.remove(at: loc.clipIndex)
-                }
+            let movedIds = Set(clipInfos.map(\.clip.id))
+            for trackIndex in timeline.tracks.indices {
+                timeline.tracks[trackIndex].clips.removeAll { movedIds.contains($0.id) }
             }
 
             // Trim / remove any non-moved clips blocking each destination range.
@@ -328,9 +327,12 @@ extension EditorViewModel {
         actionName: String
     ) {
         registerTimelineUndo(actionName) { vm in
-            for entry in undoTarget {
-                if let loc = vm.findClip(id: entry.id) {
-                    vm.timeline.tracks[loc.trackIndex].clips[loc.clipIndex] = entry.clip
+            let locations = vm.clipLocations(for: undoTarget.map(\.id))
+            vm.mutateActiveTimeline { timeline in
+                for entry in undoTarget {
+                    if let loc = locations[entry.id] {
+                        timeline.tracks[loc.trackIndex].clips[loc.clipIndex] = entry.clip
+                    }
                 }
             }
             vm.registerClipStateSwap(undoTarget: redoTarget, redoTarget: undoTarget, actionName: actionName)
@@ -360,18 +362,21 @@ extension EditorViewModel {
     func applyClipProperties(clipIds: [String], rebuild: Bool = false, _ modify: (inout Clip) -> Void) {
         var touchedText = false
         var touchedVisual = false
-        for clipId in clipIds {
-            guard let loc = findClip(id: clipId) else { continue }
-            var clip = timeline.tracks[loc.trackIndex].clips[loc.clipIndex]
-            if dragBefore[clipId] == nil {
-                dragBefore[clipId] = clip
-            }
-            modify(&clip)
-            timeline.tracks[loc.trackIndex].clips[loc.clipIndex] = clip
-            if clip.mediaType == .text {
-                touchedText = true
-            } else {
-                touchedVisual = true
+        let locations = clipLocations(for: clipIds)
+        mutateActiveTimeline { timeline in
+            for clipId in clipIds {
+                guard let loc = locations[clipId] else { continue }
+                var clip = timeline.tracks[loc.trackIndex].clips[loc.clipIndex]
+                if dragBefore[clipId] == nil {
+                    dragBefore[clipId] = clip
+                }
+                modify(&clip)
+                timeline.tracks[loc.trackIndex].clips[loc.clipIndex] = clip
+                if clip.mediaType == .text {
+                    touchedText = true
+                } else {
+                    touchedVisual = true
+                }
             }
         }
         if touchedText { videoEngine?.refreshVisuals() }
@@ -385,14 +390,27 @@ extension EditorViewModel {
     }
 
     func revertClipProperty(clipId: String) {
-        guard let original = dragBefore.removeValue(forKey: clipId),
-              let loc = findClip(id: clipId) else { return }
-        timeline.tracks[loc.trackIndex].clips[loc.clipIndex] = original
-        if original.mediaType == .text {
-            videoEngine?.refreshVisuals()
-        } else {
-            notifyTimelineChanged()
+        revertClipProperties(clipIds: [clipId])
+    }
+
+    func revertClipProperties(clipIds: [String]) {
+        var touchedText = false
+        var touchedVisual = false
+        let locations = clipLocations(for: clipIds)
+        mutateActiveTimeline { timeline in
+            for clipId in clipIds {
+                guard let original = dragBefore.removeValue(forKey: clipId),
+                      let loc = locations[clipId] else { continue }
+                timeline.tracks[loc.trackIndex].clips[loc.clipIndex] = original
+                if original.mediaType == .text {
+                    touchedText = true
+                } else {
+                    touchedVisual = true
+                }
+            }
         }
+        if touchedText { videoEngine?.refreshVisuals() }
+        if touchedVisual { notifyTimelineChanged() }
     }
 
     func debouncedCommitClipProperties(
@@ -536,22 +554,25 @@ extension EditorViewModel {
         var touchedVisual = false
         var before: [(id: String, clip: Clip)] = []
         var after: [(id: String, clip: Clip)] = []
-        for clipId in clipIds {
-            guard let loc = findClip(id: clipId) else { continue }
-            let current = timeline.tracks[loc.trackIndex].clips[loc.clipIndex]
-            var clip = current
-            let undoTarget = dragBefore.removeValue(forKey: clipId) ?? current
-            modify(&clip)
-            guard current != clip || undoTarget != clip else { continue }
-            timeline.tracks[loc.trackIndex].clips[loc.clipIndex] = clip
-            if undoTarget != clip {
-                before.append((clipId, undoTarget))
-                after.append((clipId, clip))
-            }
-            if clip.mediaType == .text {
-                touchedText = true
-            } else {
-                touchedVisual = true
+        let locations = clipLocations(for: clipIds)
+        mutateActiveTimeline { timeline in
+            for clipId in clipIds {
+                guard let loc = locations[clipId] else { continue }
+                let current = timeline.tracks[loc.trackIndex].clips[loc.clipIndex]
+                var clip = current
+                let undoTarget = dragBefore.removeValue(forKey: clipId) ?? current
+                modify(&clip)
+                guard current != clip || undoTarget != clip else { continue }
+                timeline.tracks[loc.trackIndex].clips[loc.clipIndex] = clip
+                if undoTarget != clip {
+                    before.append((clipId, undoTarget))
+                    after.append((clipId, clip))
+                }
+                if clip.mediaType == .text {
+                    touchedText = true
+                } else {
+                    touchedVisual = true
+                }
             }
         }
         if !before.isEmpty {
@@ -559,6 +580,23 @@ extension EditorViewModel {
         }
         if touchedText { videoEngine?.refreshVisuals() }
         if touchedVisual { notifyTimelineChanged() }
+    }
+
+    private func mutateActiveTimeline(_ mutation: (inout Timeline) -> Void) {
+        var updatedTimeline = timeline
+        mutation(&updatedTimeline)
+        timeline = updatedTimeline
+    }
+
+    private func clipLocations(for clipIds: [String]) -> [String: ClipLocation] {
+        var locations: [String: ClipLocation] = [:]
+        locations.reserveCapacity(clipIds.count)
+        for clipId in clipIds {
+            if let location = findClip(id: clipId) {
+                locations[clipId] = location
+            }
+        }
+        return locations
     }
 
     /// Bidirectional undo/redo for a single clip's property change.
@@ -601,7 +639,7 @@ extension EditorViewModel {
         pendingReplacements.remove(clipId)
     }
 
-    private func linkedClipIdsSharingMedia(anchor: String) -> Set<String> {
+    func linkedClipIdsSharingMedia(anchor: String) -> Set<String> {
         guard let loc = findClip(id: anchor) else { return [anchor] }
         let clip = timeline.tracks[loc.trackIndex].clips[loc.clipIndex]
         var ids: Set<String> = [anchor]
@@ -618,7 +656,10 @@ extension EditorViewModel {
 
     /// Replace the source asset a clip points at, preserving states. 
     /// Registered as a single undo step.
-    func replaceClipMediaRef(clipId: String, newAssetId: String, resetTrim: Bool = false) {
+    func replaceClipMediaRef(
+        clipId: String, newAssetId: String, resetTrim: Bool = false,
+        trimEndFrames: [String: Int] = [:]
+    ) {
         guard let loc = findClip(id: clipId) else { return }
         let oldMediaRef = timeline.tracks[loc.trackIndex].clips[loc.clipIndex].mediaRef
         guard oldMediaRef != newAssetId else { return }
@@ -626,34 +667,16 @@ extension EditorViewModel {
             prepareMediaVisuals(for: asset)
         }
 
-        let targetIds = linkedClipIdsSharingMedia(anchor: clipId)
-
-        var oldTrims: [String: (start: Int, end: Int)] = [:]
-        for id in targetIds {
-            if let l = findClip(id: id) {
-                if resetTrim {
-                    let c = timeline.tracks[l.trackIndex].clips[l.clipIndex]
-                    oldTrims[id] = (c.trimStartFrame, c.trimEndFrame)
-                    timeline.tracks[l.trackIndex].clips[l.clipIndex].trimStartFrame = 0
-                    timeline.tracks[l.trackIndex].clips[l.clipIndex].trimEndFrame = 0
-                }
-                timeline.tracks[l.trackIndex].clips[l.clipIndex].mediaRef = newAssetId
+        commitClipProperties(clipIds: linkedClipIdsSharingMedia(anchor: clipId).sorted(),
+                             actionName: "Replace Clip Source") { clip in
+            clip.mediaRef = newAssetId
+            if resetTrim {
+                clip.trimStartFrame = 0
+                clip.trimEndFrame = 0
+            } else if let trimEndFrame = trimEndFrames[clip.id] {
+                clip.trimEndFrame = trimEndFrame
             }
         }
-
-        registerTimelineUndo("Replace Clip Source") { vm in
-            for id in targetIds {
-                if let l = vm.findClip(id: id) {
-                    vm.timeline.tracks[l.trackIndex].clips[l.clipIndex].mediaRef = oldMediaRef
-                    if let old = oldTrims[id] {
-                        vm.timeline.tracks[l.trackIndex].clips[l.clipIndex].trimStartFrame = old.start
-                        vm.timeline.tracks[l.trackIndex].clips[l.clipIndex].trimEndFrame = old.end
-                    }
-                }
-            }
-            vm.notifyTimelineChanged()
-        }
-        notifyTimelineChanged()
     }
 
     // MARK: - Playhead-relative operations

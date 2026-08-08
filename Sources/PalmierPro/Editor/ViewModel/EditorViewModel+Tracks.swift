@@ -32,6 +32,15 @@ extension EditorViewModel {
         return "\(type.trackLabelPrefix)\(n)"
     }
 
+    @discardableResult
+    func selectAllClips(onTrack trackId: String) -> Bool {
+        guard let track = timeline.tracks.first(where: { $0.id == trackId }),
+              !track.clips.isEmpty else { return false }
+        selectedGap = nil
+        selectedClipIds = Set(track.clips.map(\.id))
+        return true
+    }
+
     /// Clamp `requested` so that visual (video/image) tracks always sit above every audio track.
     private func partitionedInsertionIndex(for type: ClipType, requested: Int) -> Int {
         let z = zones
@@ -98,7 +107,7 @@ extension EditorViewModel {
            timeline.tracks[trackIndex].syncLocked,
            let clip = timeline.tracks[trackIndex].clips.first(where: { $0.multicamGroupId != nil }),
            let group = multicamGroup(of: clip) {
-            mediaPanelToast = "Can't unlock sync on a multicam track — \"\(group.name)\" stays aligned through it."
+            mediaPanelToast = MediaPanelToast(message: L10n.string("Can't unlock sync on a multicam track — \"\(group.name)\" stays aligned through it."))
             NSSound.beep()
             return
         }

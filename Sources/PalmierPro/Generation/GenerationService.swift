@@ -38,7 +38,7 @@ final class GenerationService {
         folderId: String? = nil,
         buildParams: @escaping ([String]) -> BackendGenerationParams,
         snapshotRefs: (@Sendable (inout GenerationInput, [String]) -> Void)? = nil,
-        preprocessRef: (@Sendable (Int, MediaAsset) async throws -> URL?)? = nil,
+        preprocessRef: (@Sendable (Int, MediaAsset, URL) async throws -> URL?)? = nil,
         preprocessSourceVideo: (@Sendable (URL) async throws -> URL?)? = nil,
         fileExtension: String,
         projectURL: URL?,
@@ -71,6 +71,7 @@ final class GenerationService {
             placeholders.append(placeholder)
         }
         let primaryId = placeholders[0].id
+        captureSubmission(genInput: genInput, assetType: assetType, outputCount: count, editor: editor)
 
         Task { @MainActor in
             do {
@@ -105,11 +106,17 @@ final class GenerationService {
 
                 await self.runJob(
                     placeholders: placeholders,
-                    params: params,
                     genInput: finalGenInput,
                     editor: editor,
                     onComplete: onComplete,
-                    onFailure: onFailure
+                    onFailure: onFailure,
+                    submit: {
+                        try await GenerationBackend.submit(
+                            model: finalGenInput.model,
+                            params: params,
+                            projectId: editor.projectId
+                        )
+                    }
                 )
             } catch {
                 let message = error.localizedDescription
@@ -124,11 +131,29 @@ final class GenerationService {
         return primaryId
     }
 
+    private func captureSubmission(
+        genInput: GenerationInput,
+        assetType: ClipType,
+        outputCount: Int,
+        editor: EditorViewModel
+    ) {
+        var payload = Analytics.originProperties()
+        payload["project_id"] = editor.projectId ?? "unknown"
+        payload["model"] = genInput.model
+        payload["generation_type"] = Self.generationType(assetType: assetType, genInput: genInput)
+        payload["output_count"] = outputCount
+        Analytics.capture(.generationSubmitted, properties: payload)
+    }
+
+    nonisolated static func generationType(assetType: ClipType, genInput: GenerationInput) -> String {
+        genInput.upscaleSettings == nil ? assetType.rawValue : "upscale"
+    }
+
     private func prepareReferences(
         references: [MediaAsset],
         trimmedSourceOverride: TrimmedSource?,
         preUploadedURLs: [String]?,
-        preprocessRef: (@Sendable (Int, MediaAsset) async throws -> URL?)?,
+        preprocessRef: (@Sendable (Int, MediaAsset, URL) async throws -> URL?)?,
         preprocessSourceVideo: (@Sendable (URL) async throws -> URL?)?
     ) async throws -> PreparedReferences {
         if let preUploadedURLs, !preUploadedURLs.isEmpty {
@@ -139,11 +164,14 @@ final class GenerationService {
         do {
             var urlsToUpload = references.map(\.url)
             let refTypes = references.map(\.type)
-            if let trim = trimmedSourceOverride, trim.hasTrim, !urlsToUpload.isEmpty {
-                Log.generation.notice("using trimmed source: frames \(trim.trimStartFrame)+\(trim.sourceFramesConsumed) of \(urlsToUpload[0].lastPathComponent)")
+            var trimmedIndex: Int?
+            if let trim = trimmedSourceOverride, trim.hasTrim,
+               let index = urlsToUpload.firstIndex(of: trim.sourceURL) {
+                Log.generation.notice("using trimmed source: frames \(trim.trimStartFrame)+\(trim.sourceFramesConsumed) of \(urlsToUpload[index].lastPathComponent)")
                 let extracted = try await VideoTrimExtractor.extract(trim)
-                urlsToUpload[0] = extracted
+                urlsToUpload[index] = extracted
                 tempFiles.append(extracted)
+                trimmedIndex = index
             }
             if let preprocessSourceVideo, let sourceURL = urlsToUpload.first,
                let processed = try await preprocessSourceVideo(sourceURL) {
@@ -151,7 +179,11 @@ final class GenerationService {
                 tempFiles.append(processed)
             }
             if let preprocessRef, !references.isEmpty {
-                let rewrites = try await preprocessedReferenceURLs(references: references, preprocessRef: preprocessRef)
+                let rewrites = try await preprocessedReferenceURLs(
+                    references: references,
+                    currentURLs: urlsToUpload,
+                    preprocessRef: preprocessRef
+                )
                 for (i, rewritten) in rewrites {
                     guard let rewritten else { continue }
                     urlsToUpload[i] = rewritten
@@ -163,7 +195,7 @@ final class GenerationService {
                 types: refTypes,
                 cacheKeys: uploadCacheKeys(
                     references: references,
-                    trimmedFirstReference: trimmedSourceOverride?.hasTrim == true,
+                    trimmedIndex: trimmedIndex,
                     hasPreprocess: preprocessRef != nil || preprocessSourceVideo != nil
                 ),
             )
@@ -176,11 +208,13 @@ final class GenerationService {
 
     private func preprocessedReferenceURLs(
         references: [MediaAsset],
-        preprocessRef: @escaping @Sendable (Int, MediaAsset) async throws -> URL?
+        currentURLs: [URL],
+        preprocessRef: @escaping @Sendable (Int, MediaAsset, URL) async throws -> URL?
     ) async throws -> [(Int, URL?)] {
         try await withThrowingTaskGroup(of: (Int, URL?).self) { group in
             for (i, asset) in references.enumerated() {
-                group.addTask { (i, try await preprocessRef(i, asset)) }
+                let currentURL = currentURLs[i]
+                group.addTask { (i, try await preprocessRef(i, asset, currentURL)) }
             }
             var results: [(Int, URL?)] = []
             for try await result in group { results.append(result) }
@@ -190,12 +224,12 @@ final class GenerationService {
 
     private func uploadCacheKeys(
         references: [MediaAsset],
-        trimmedFirstReference: Bool,
+        trimmedIndex: Int?,
         hasPreprocess: Bool
     ) -> [MediaAsset?] {
         references.enumerated().map { index, asset in
             if hasPreprocess { return nil }
-            if index == 0 && trimmedFirstReference { return nil }
+            if index == trimmedIndex { return nil }
             return asset
         }
     }
@@ -258,9 +292,6 @@ final class GenerationService {
             asset.pendingDownloadURL = nil
             editor.importMediaAsset(asset, skipAppend: true)
             let finalized = await editor.finalizeImportedAsset(asset)
-            if finalized {
-                editor.appendGenerationLog(for: asset)
-            }
             return finalized
         } catch {
             let message = error.localizedDescription
@@ -276,6 +307,52 @@ final class GenerationService {
         Task { @MainActor in
             await downloadAndFinalize(asset: asset, remoteURL: remoteURL, editor: editor)
         }
+    }
+
+    @discardableResult
+    func enhanceDraft(asset: MediaAsset, editor: EditorViewModel) -> String? {
+        guard asset.canEnhanceDraft,
+              let originalInput = asset.generationInput,
+              let sourceJobId = originalInput.backendJobId else { return nil }
+        var enhancedInput = originalInput
+        enhancedInput.draft = false
+        enhancedInput.resolution = "1080p"
+        enhancedInput.backendJobId = nil
+        enhancedInput.resultURLs = nil
+        enhancedInput.createdAt = Date()
+        let placeholder = createPlaceholder(
+            type: .video,
+            name: "\(asset.name) 1080p",
+            duration: asset.resolvedDuration,
+            genInput: enhancedInput,
+            folderId: asset.folderId,
+            destDir: Self.destinationDirectory(for: editor.projectURL),
+            fileExtension: "mp4",
+            editor: editor
+        )
+
+        Task { @MainActor in
+            await self.runJob(
+                placeholders: [placeholder],
+                genInput: enhancedInput,
+                editor: editor,
+                onComplete: { _ in
+                    editor.mediaPanelToast = MediaPanelToast(
+                        message: L10n.string("Enhanced with FLUX.3 at 1080p."),
+                        kind: .success
+                    )
+                },
+                onFailure: {
+                    if case .failed(let message) = placeholder.generationStatus {
+                        editor.mediaPanelToast = MediaPanelToast(message: message)
+                    }
+                },
+                submit: {
+                    try await GenerationBackend.enhanceDraft(sourceJobId: sourceJobId)
+                }
+            )
+        }
+        return placeholder.id
     }
 
     func resumePendingGenerations(editor: EditorViewModel) {
@@ -425,11 +502,11 @@ final class GenerationService {
 
     private func runJob(
         placeholders: [MediaAsset],
-        params: BackendGenerationParams,
         genInput: GenerationInput,
         editor: EditorViewModel,
         onComplete: (@MainActor (MediaAsset) -> Void)?,
-        onFailure: (@MainActor () -> Void)?
+        onFailure: (@MainActor () -> Void)?,
+        submit: () async throws -> String
     ) async {
         let runId = String(UUID().uuidString.prefix(8))
         Log.generation.notice("run \(runId) start model=\(genInput.model) placeholders=\(placeholders.count)")
@@ -443,11 +520,7 @@ final class GenerationService {
                     params: params
                 )
             } else {
-                jobId = try await GenerationBackend.submit(
-                    model: genInput.model,
-                    params: params,
-                    projectId: editor.projectId
-                )
+                jobId = try await submit()
             }
         } catch {
             let (code, message) = backendError(error)

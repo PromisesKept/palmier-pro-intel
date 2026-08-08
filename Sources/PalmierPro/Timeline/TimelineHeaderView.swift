@@ -1,16 +1,26 @@
 import AppKit
 
+enum TimelineHeaderSymbol {
+    static func image(
+        named name: String,
+        tint: NSColor,
+        configuration: NSImage.SymbolConfiguration
+    ) -> NSImage? {
+        let colorConfiguration = NSImage.SymbolConfiguration(paletteColors: [tint, tint, tint])
+        return NSImage(systemSymbolName: name, accessibilityDescription: nil)?
+            .withSymbolConfiguration(configuration.applying(colorConfiguration))
+    }
+}
+
 /// Fixed track header column drawn to the left of the scrollable timeline.
 final class TimelineHeaderView: NSView {
     unowned var editor: EditorViewModel
 
     var requestCanvasRedraw: (() -> Void)?
 
-    private static let headerBg = AppTheme.Background.surface.cgColor
-    private static let labelAttrs: [NSAttributedString.Key: Any] = [
-        .font: NSFont.systemFont(ofSize: AppTheme.FontSize.sm, weight: .medium),
-        .foregroundColor: AppTheme.Text.secondary,
-    ]
+    private static var headerBg: CGColor { AppTheme.Background.surface.cgColor }
+    private static let labelFont = NSFont.systemFont(ofSize: AppTheme.FontSize.sm, weight: .medium)
+    private var labelAttrs: [NSAttributedString.Key: Any] = [:]
 
     /// Rects for mute/hide/sync-lock buttons, indexed by track. Used for hit testing.
     var muteButtonRects: [Int: NSRect] = [:]
@@ -22,13 +32,19 @@ final class TimelineHeaderView: NSView {
         self.editor = editor
         super.init(frame: .zero)
         wantsLayer = true
-        layer?.backgroundColor = Self.headerBg
+        updateAppearanceColors()
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
     override var isFlipped: Bool { true }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        updateAppearanceColors()
+        needsDisplay = true
+    }
 
     override func draw(_ dirtyRect: NSRect) {
         guard let ctx = NSGraphicsContext.current?.cgContext else { return }
@@ -73,32 +89,36 @@ final class TimelineHeaderView: NSView {
             // Drag handle (reorder grip)
             let gripX = stripWidth + 6
             let gripRect = NSRect(x: gripX, y: y + (h - iconSize) / 2, width: iconSize, height: iconSize)
-            drawSymbol("line.3.horizontal", in: gripRect, tint: AppTheme.Text.secondary.withAlphaComponent(0.4), config: iconConfig, context: ctx)
+            drawSymbol(
+                "line.3.horizontal",
+                in: gripRect,
+                tint: AppTheme.Text.secondary.withAlphaComponent(0.4),
+                config: iconConfig
+            )
             dragHandleRects[i] = gripRect.insetBy(dx: -4, dy: -4)
 
             // Track label
-            let str = NSAttributedString(string: editor.timelineTrackDisplayLabel(at: i), attributes: Self.labelAttrs)
+            let str = NSAttributedString(string: editor.timelineTrackDisplayLabel(at: i), attributes: labelAttrs)
             let labelSize = str.size()
             let labelY = y + (h - labelSize.height) / 2
             str.draw(at: NSPoint(x: gripX + iconSize + 6, y: labelY))
-
 
             let iconY = y + (h - iconSize) / 2
             let rightmostX = headerWidth - iconSize - 6
             let syncX = rightmostX - iconSize - 4
 
             syncLockButtonRects[i] = drawToggleIcon(
-                x: syncX, y: iconY, size: iconSize, config: iconConfig, context: ctx,
+                x: syncX, y: iconY, size: iconSize, config: iconConfig,
                 active: track.syncLocked, onSymbol: "link", offSymbol: "personalhotspot.slash"
             )
             if track.type == .audio {
                 muteButtonRects[i] = drawToggleIcon(
-                    x: rightmostX, y: iconY, size: iconSize, config: iconConfig, context: ctx,
+                    x: rightmostX, y: iconY, size: iconSize, config: iconConfig,
                     active: !track.muted, onSymbol: "speaker.wave.2.fill", offSymbol: "speaker.slash.fill"
                 )
             } else {
                 hideButtonRects[i] = drawToggleIcon(
-                    x: rightmostX, y: iconY, size: iconSize, config: iconConfig, context: ctx,
+                    x: rightmostX, y: iconY, size: iconSize, config: iconConfig,
                     active: !track.hidden, onSymbol: "eye", offSymbol: "eye.slash"
                 )
             }
@@ -125,33 +145,53 @@ final class TimelineHeaderView: NSView {
     /// Draw a toggleable SF Symbol button; returns the hit-test rect (padded).
     private func drawToggleIcon(
         x: CGFloat, y: CGFloat, size: CGFloat,
-        config: NSImage.SymbolConfiguration, context: CGContext,
+        config: NSImage.SymbolConfiguration,
         active: Bool, onSymbol: String, offSymbol: String
     ) -> NSRect {
         let rect = NSRect(x: x, y: y, width: size, height: size)
         let tint = active ? AppTheme.Text.secondary : AppTheme.Text.secondary.withAlphaComponent(0.3)
-        drawSymbol(active ? onSymbol : offSymbol, in: rect, tint: tint, config: config, context: context)
+        drawSymbol(active ? onSymbol : offSymbol, in: rect, tint: tint, config: config)
         return rect.insetBy(dx: -4, dy: -4)
     }
 
-    private func drawSymbol(_ name: String, in rect: NSRect, tint: NSColor, config: NSImage.SymbolConfiguration, context: CGContext) {
-        guard let img = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
-            .withSymbolConfiguration(config) else { return }
+    private func drawSymbol(
+        _ name: String,
+        in rect: NSRect,
+        tint: NSColor,
+        config: NSImage.SymbolConfiguration
+    ) {
+        guard let img = TimelineHeaderSymbol.image(named: name, tint: tint, configuration: config) else { return }
         let symbolSize = img.size
         let drawRect = NSRect(x: rect.midX - symbolSize.width / 2, y: rect.midY - symbolSize.height / 2, width: symbolSize.width, height: symbolSize.height)
-        let tinted = NSImage(size: drawRect.size, flipped: true) { drawRect in
-            tint.set()
-            img.draw(in: drawRect, from: .zero, operation: .sourceOver, fraction: 1.0)
-            drawRect.fill(using: .sourceAtop)
-            return true
+        img.draw(in: drawRect, from: .zero, operation: .sourceOver, fraction: 1.0)
+    }
+
+    private func updateAppearanceColors() {
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            layer?.backgroundColor = Self.headerBg
+            labelAttrs = [
+                .font: Self.labelFont,
+                .foregroundColor: AppTheme.Text.secondary.usingColorSpace(.sRGB) ?? AppTheme.Text.secondary,
+            ]
         }
-        tinted.draw(in: drawRect, from: .zero, operation: .sourceOver, fraction: 1.0)
     }
 
     // MARK: - Input handling (mute/hide/resize)
 
     private var resizeDrag: (trackIndex: Int, originalHeight: CGFloat)?
     private var reorderDrag: (id: String, before: Timeline)?
+
+    private func hitTestTrack(at point: NSPoint) -> Int? {
+        let geo = TimelineGeometry(editor: editor, bounds: bounds)
+        return editor.timeline.tracks.indices.first { index in
+            NSRect(
+                x: bounds.minX,
+                y: geo.trackY(at: index),
+                width: bounds.width,
+                height: geo.trackHeight(at: index)
+            ).contains(point)
+        }
+    }
 
     private func hitTestResizeHandle(at point: NSPoint) -> Int? {
         let geo = TimelineGeometry(editor: editor, bounds: bounds)
@@ -162,6 +202,31 @@ final class TimelineHeaderView: NSView {
             }
         }
         return nil
+    }
+
+    override func menu(for event: NSEvent) -> NSMenu? {
+        let point = convert(event.locationInWindow, from: nil)
+        guard let trackIndex = hitTestTrack(at: point) else { return nil }
+        let track = editor.timeline.tracks[trackIndex]
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        let item = NSMenuItem(
+            title: L10n.string("Select All Clips on Track"),
+            action: #selector(performSelectAllClipsOnTrack(_:)),
+            keyEquivalent: ""
+        )
+        item.target = self
+        item.representedObject = track.id
+        item.isEnabled = !track.clips.isEmpty
+        menu.addItem(item)
+        return menu
+    }
+
+    @objc private func performSelectAllClipsOnTrack(_ sender: NSMenuItem) {
+        guard let trackId = sender.representedObject as? String,
+              editor.selectAllClips(onTrack: trackId) else { return }
+        needsDisplay = true
+        requestCanvasRedraw?()
     }
 
     override func mouseDown(with event: NSEvent) {

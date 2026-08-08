@@ -5,12 +5,14 @@ extension EditorViewModel {
     struct CaptionRequest {
         var sourceClipIds: [String] = []
         var autoDetect: Bool = false
-        var style: TextStyle = TextStyle()
+        var style: TextStyle = .caption
         var center: CGPoint = AppTheme.Caption.defaultCenter
         var textCase: CaptionCase = .auto
         var censorProfanity: Bool = false
         var locale: Locale? = nil
         var maxWords: Int? = nil
+        var maxCharacters: Int? = nil
+        var gapSettings: CaptionGapSettings = .default
         var provider: TranscriptionProvider = .local
         /// Animation applied to every generated caption clip (timed from the transcript).
         var animation: TextAnimation = TextAnimation()
@@ -47,8 +49,7 @@ extension EditorViewModel {
         }
     }
 
-    /// Text clips sharing this clip's caption group (so animation applies once for the whole
-    /// caption track), or just the clip itself when it isn't part of a caption.
+    /// Returns text clip ids in the clip's caption group, or the clip's id if none.
     func captionGroupTextClipIds(for clipId: String) -> [String] {
         guard let clip = clipFor(id: clipId), let group = clip.captionGroupId else { return [clipId] }
         let ids = captionGroupTextClipIds(groupId: group)
@@ -59,6 +60,41 @@ extension EditorViewModel {
     func captionGroupTextClipIds(groupId: String) -> [String] {
         timeline.tracks.flatMap(\.clips)
             .filter { $0.captionGroupId == groupId && $0.mediaType == .text }.map(\.id)
+    }
+
+    /// For each clip id, returns all text clip ids in its caption group, or just the id itself if no group.
+    /// Fast for large selections (O(timeline) instead of O(selection × timeline)).
+    func captionGroupTextClipIds(expanding clipIds: [String]) -> [String] {
+        let requested = Set(clipIds)
+        var groupByRequestedId: [String: String] = [:]
+        for track in timeline.tracks {
+            for clip in track.clips where requested.contains(clip.id) {
+                if let group = clip.captionGroupId { groupByRequestedId[clip.id] = group }
+            }
+        }
+        let groups = Set(groupByRequestedId.values)
+
+        var seen = Set<String>()
+        var result: [String] = []
+        var groupsWithText = Set<String>()
+        for track in timeline.tracks {
+            for clip in track.clips {
+                let included: Bool
+                if let group = clip.captionGroupId, groups.contains(group) {
+                    included = clip.mediaType == .text
+                    if included { groupsWithText.insert(group) }
+                } else {
+                    included = requested.contains(clip.id)
+                }
+                if included, seen.insert(clip.id).inserted { result.append(clip.id) }
+            }
+        }
+
+        for id in clipIds where !seen.contains(id) {
+            if let group = groupByRequestedId[id], groupsWithText.contains(group) { continue }
+            if seen.insert(id).inserted { result.append(id) }
+        }
+        return result
     }
 
     func captionCanTranscribe(_ clip: Clip) -> Bool {
@@ -81,26 +117,55 @@ extension EditorViewModel {
             let selectedIds = Set(ids)
             pool = clips.filter { selectedIds.contains($0.id) }
         }
-        return captionTargets(in: pool)
+        return captionTargets(
+            in: pool,
+            linkGroupsWithAudio: linkGroupsWithAudio(in: pool),
+            allowAnyMulticamMic: !ids.isEmpty
+        )
+    }
+
+    /// Targets for a clip scope explicitly named by an agent tool. Like any explicit selection,
+    /// this may choose any multicam mic; it additionally rejects a linked video when its
+    /// audio-side clip exists elsewhere on the timeline.
+    func transcriptionTargets(clipIds: [String]) -> [Clip] {
+        let clips = timeline.tracks.flatMap(\.clips)
+        let selectedIds = Set(clipIds)
+        let pool = clips.filter { selectedIds.contains($0.id) }
+        return captionTargets(
+            in: pool,
+            linkGroupsWithAudio: linkGroupsWithAudio(in: clips),
+            allowAnyMulticamMic: true
+        )
     }
 
     func captionTargets(trackIds: Set<String>) -> [Clip] {
         guard !trackIds.isEmpty else { return [] }
-        let audioGroups = Set(timeline.tracks.flatMap(\.clips).filter { $0.mediaType == .audio }.compactMap(\.linkGroupId))
+        let clips = timeline.tracks.flatMap(\.clips)
         let pool = timeline.tracks
             .filter { trackIds.contains($0.id) }
             .flatMap(\.clips)
-            .filter { !($0.mediaType == .video && $0.linkGroupId.map(audioGroups.contains) == true) }
-        return captionTargets(in: pool)
+        return captionTargets(
+            in: pool,
+            linkGroupsWithAudio: linkGroupsWithAudio(in: clips),
+            allowAnyMulticamMic: true
+        )
     }
 
-    private func captionTargets(in pool: [Clip]) -> [Clip] {
-        let linkGroupsWithAudio = Set(pool.filter { $0.mediaType == .audio }.compactMap(\.linkGroupId))
+    private func linkGroupsWithAudio(in clips: [Clip]) -> Set<String> {
+        Set(clips.filter { $0.mediaType == .audio }.compactMap(\.linkGroupId))
+    }
+
+    private func captionTargets(
+        in pool: [Clip],
+        linkGroupsWithAudio: Set<String>,
+        allowAnyMulticamMic: Bool
+    ) -> [Clip] {
         return pool
             .filter { clip in
                 guard captionCanTranscribe(clip) else { return false }
                 if let group = multicamGroup(of: clip) {
-                    return clip.mediaType == .audio && clip.mediaRef == group.master?.mediaRef
+                    return clip.mediaType == .audio
+                        && (allowAnyMulticamMic || clip.mediaRef == group.master?.mediaRef)
                 }
                 guard clip.mediaType == .video, let groupId = clip.linkGroupId else { return true }
                 return !linkGroupsWithAudio.contains(groupId)
@@ -139,15 +204,23 @@ extension EditorViewModel {
         let animation: TextAnimation? = request.animation.isActive ? request.animation : nil
         let input = CaptionSpecBuilder.Input(
             targets: targets.compactMap { target in
-                results[target.clip.mediaRef].map { CaptionSpecBuilder.Target(clip: target.clip, result: $0) }
+                results[target.clip.mediaRef].map {
+                    CaptionSpecBuilder.Target(
+                        clip: target.clip,
+                        result: $0
+                    )
+                }
             },
             fps: timeline.fps,
+            timelineEndFrame: preparationTimeline.totalFrames,
             canvasWidth: timeline.width,
             canvasHeight: timeline.height,
             style: request.style,
             center: request.center,
             textCase: request.textCase,
             maxWords: request.maxWords,
+            maxCharacters: request.maxCharacters,
+            gapSettings: request.gapSettings,
             animation: animation
         )
         let specs = try await CaptionSpecBuilder.build(input)
@@ -266,6 +339,7 @@ extension EditorViewModel {
             for await outcome in group { collected.append(outcome) }
             return collected
         }
+        try Task.checkCancellation()
 
         var results: [String: TranscriptionResult] = [:]
         var firstError: Error?
