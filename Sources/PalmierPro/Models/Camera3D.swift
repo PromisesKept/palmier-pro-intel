@@ -1,7 +1,7 @@
 import Foundation
 
-struct Camera3D: Codable, Sendable, Equatable, Identifiable {
-    var id: String = UUID().uuidString
+public struct Camera3D: Codable, Sendable, Equatable, Identifiable {
+    public var id: String = UUID().uuidString
     var name: String = "Camera 1"
     var isActive: Bool = true
     var position: SIMD3<Double> = SIMD3<Double>(0, 0, -1)
@@ -63,7 +63,7 @@ struct Camera3D: Codable, Sendable, Equatable, Identifiable {
         self.zoomTrack = zoomTrack
     }
     
-    init(from decoder: Decoder) throws {
+    public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.id = (try? c.decode(String.self, forKey: .id)) ?? UUID().uuidString
         self.name = (try? c.decode(String.self, forKey: .name)) ?? "Camera 1"

@@ -13,13 +13,26 @@ extension ToolExecutor {
         let isInverted = (args["isInverted"] as? Bool) ?? false
         let trackedMotionId = args["trackedMotionId"] as? String
 
+        let subjectLabel = args["subject_label"] as? String
+        let temporalConsistency = (args["temporal_consistency"] as? Bool) ?? false
+        let temporalBlend = (args["temporal_blend"] as? NSNumber)?.doubleValue ?? 0.3
+        let hairRefinement = (args["hair_refinement"] as? Bool) ?? false
+        let useObjectSaliency = (mode == .objectSaliency || mode == .foregroundObject)
+
         let spec = RotoscopingSpec(
             isEnabled: true,
             mode: mode,
             edgeSoftness: edgeSoftness,
             erosionDilation: erosionDilation,
             isInverted: isInverted,
-            trackedMotionId: trackedMotionId
+            trackedMotionId: trackedMotionId,
+            subjectLabel: subjectLabel,
+            useObjectSaliency: useObjectSaliency,
+            temporalConsistency: temporalConsistency,
+            temporalBlend: temporalBlend,
+            hairRefinement: hairRefinement,
+            mattingRadius: 4.0,
+            brushCorrections: []
         )
 
         editor.undo.perform("Apply AI Rotoscoping") {
@@ -29,6 +42,6 @@ extension ToolExecutor {
         }
         editor.notifyTimelineChanged()
 
-        return "Successfully applied AI Rotoscoping (\(mode.rawValue), softness=\(edgeSoftness)px, inverted=\(isInverted)) to clip '\(clipId)'."
+        return "Successfully applied AI Rotoscoping (\(mode.rawValue), softness=\(edgeSoftness)px, inverted=\(isInverted), temporal=\(temporalConsistency), hair=\(hairRefinement)) to clip '\(clipId)'."
     }
 }

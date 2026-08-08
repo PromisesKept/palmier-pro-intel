@@ -1091,29 +1091,43 @@ enum ToolDefinitions {
         ),
         AgentTool(
             name: .applyRotoscoping,
-            description: "Apply AI Rotoscoping, Object Roto, AI Background Removal (Apple Vision person & object segmentation), Edge Refinement, and Motion Tracker linking. Pass `clipId`, `mode` ('personSegmentation', 'foregroundObject', 'smartBezier'), `edgeSoftness` (px), `erosionDilation` (px), `isInverted`, `trackedMotionId`.",
+            description: "Apply AI Rotoscoping, Object Roto, AI Background Removal (Apple Vision person & object segmentation), Edge Refinement, and Motion Tracker linking. Pass `clipId`, `mode` ('personSegmentation', 'objectSaliency', 'foregroundObject', 'humanBody', 'smartBezier'), `edgeSoftness` (px), `erosionDilation` (px), `isInverted`, `trackedMotionId`, `subject_label`, `temporal_consistency`, `temporal_blend`, `hair_refinement`.",
             inputSchema: objectSchema(
                 properties: [
                     "clipId": ["type": "string", "description": "Target clip ID."],
-                    "mode": ["type": "string", "enum": ["personSegmentation", "foregroundObject", "smartBezier"], "description": "Roto mode."],
+                    "mode": ["type": "string", "enum": ["personSegmentation", "objectSaliency", "foregroundObject", "humanBody", "smartBezier"], "description": "Roto mode."],
                     "edgeSoftness": ["type": "number", "description": "Edge softness blur radius in pixels."],
                     "erosionDilation": ["type": "number", "description": "Edge erosion (-) or expansion (+) in pixels."],
                     "isInverted": ["type": "boolean", "description": "Invert selection (e.g. background removal vs subject extraction)."],
                     "trackedMotionId": ["type": "string", "description": "Linked motion tracking ID."],
+                    "subject_label": ["type": "string", "description": "Subject label to match for object saliency."],
+                    "temporal_consistency": ["type": "boolean", "description": "Enable temporal smoothing across frames."],
+                    "temporal_blend": ["type": "number", "description": "Blend amount for temporal consistency (0...1)."],
+                    "hair_refinement": ["type": "boolean", "description": "Enable alpha-matting edge refinement."],
                 ],
                 required: ["clipId"]
             )
         ),
         AgentTool(
             name: .addParticleSystem,
-            description: "Add a 2D Particle Motion Graphics System (Dust, Smoke, Sparks, Confetti, Snow, Rain, Fireflies) with physics (velocity, gravity, turbulence, wind, attraction) and lifetime ramps. Pass `clipId`, `preset` ('dust', 'smoke', 'sparks', 'confetti', 'snow', 'rain', 'fireflies'), `birthRate`, `lifetime`, `velocity`.",
+            description: "Add a 2D/3D Particle Motion Graphics System (Dust, Smoke, Sparks, Confetti, Snow, Rain, Fireflies, smoke3D, fire, magic, energy) with physics (velocity, gravity, turbulence, wind, attraction) and lifetime ramps. Pass `clipId`, `preset`, `birthRate`, `lifetime`, `velocity`, `is_3d`, `velocity_z`, `gravity_z`, `depth_fade`, `trail_enabled`, `trail_length`, `sprite_shape`, `rotation_enabled`, `respond_to_camera`, `camera_parallax_scale`.",
             inputSchema: objectSchema(
                 properties: [
                     "clipId": ["type": "string", "description": "Target clip ID."],
-                    "preset": ["type": "string", "enum": ["dust", "smoke", "sparks", "confetti", "snow", "rain", "fireflies"], "description": "Particle preset."],
+                    "preset": ["type": "string", "enum": ["dust", "smoke", "sparks", "confetti", "snow", "rain", "fireflies", "smoke3D", "fire", "magic", "energy"], "description": "Particle preset."],
                     "birthRate": ["type": "number", "description": "Particles per second."],
                     "lifetime": ["type": "number", "description": "Particle lifetime in seconds."],
                     "velocity": ["type": "number", "description": "Initial velocity in px/sec."],
+                    "is_3d": ["type": "boolean"],
+                    "velocity_z": ["type": "number"],
+                    "gravity_z": ["type": "number"],
+                    "depth_fade": ["type": "boolean"],
+                    "trail_enabled": ["type": "boolean"],
+                    "trail_length": ["type": "integer"],
+                    "sprite_shape": ["type": "string", "enum": ["circle", "square", "triangle", "star", "cross", "ring", "line"]],
+                    "rotation_enabled": ["type": "boolean"],
+                    "respond_to_camera": ["type": "boolean"],
+                    "camera_parallax_scale": ["type": "number"]
                 ],
                 required: ["clipId"]
             )
