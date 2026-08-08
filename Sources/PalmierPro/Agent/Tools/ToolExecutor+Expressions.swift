@@ -23,6 +23,16 @@ extension ToolExecutor {
 
         let control = ExpressionControl(name: name, type: controlType, numberValue: defaultValue)
 
+        editor.undo.perform("Add Expression Control") {
+            if let loc = editor.findClip(id: clipId) {
+                if editor.timeline.tracks[loc.trackIndex].clips[loc.clipIndex].expressionControls == nil {
+                    editor.timeline.tracks[loc.trackIndex].clips[loc.clipIndex].expressionControls = []
+                }
+                editor.timeline.tracks[loc.trackIndex].clips[loc.clipIndex].expressionControls?.append(control)
+            }
+        }
+        editor.notifyTimelineChanged()
+
         return "Successfully added Expression Control '\(name)' (\(controlType.rawValue), val=\(defaultValue)) to clip '\(clipId)'."
     }
 }

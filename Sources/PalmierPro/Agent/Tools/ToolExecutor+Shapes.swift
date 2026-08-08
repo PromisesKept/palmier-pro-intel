@@ -34,6 +34,7 @@ extension ToolExecutor {
             startFrame: editor.activeFrame,
             durationFrames: 150
         )
+        clip.shapeLayer = shape
 
         editor.undo.perform("Add Shape Layer") {
             editor.timeline.tracks[trackIndex].clips.append(clip)
