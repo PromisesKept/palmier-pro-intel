@@ -331,6 +331,8 @@ final class ToolExecutor {
         case .applyRotoscoping:     return .ok(try await applyRotoscoping(editor, args))
         case .addParticleSystem:    return .ok(try await addParticleSystem(editor, args))
         case .setTextAnimation:    return .ok(try await setTextAnimation(editor, args))
+        case .set3dCamera:       return .ok(try await set3DCamera(editor, args))
+
         case .exportProject: return try await exportProject(editor, args)
         case .manageExports: return try manageExports(editor, args)
         case .generateVideo: return try generate(editor, args, type: .video)

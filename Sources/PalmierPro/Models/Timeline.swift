@@ -22,6 +22,7 @@ struct Timeline: Codable, Sendable, Equatable, Identifiable {
     var settingsConfigured: Bool = false
     var folderId: String?
     var tracks: [Track] = []
+    var cameras: [Camera3D] = []
 
     var totalFrames: Int {
         var maxFrame = 0
@@ -60,7 +61,7 @@ struct Timeline: Codable, Sendable, Equatable, Identifiable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, fps, width, height, settingsConfigured, folderId, tracks
+        case id, name, fps, width, height, settingsConfigured, folderId, tracks, cameras
     }
 }
 
@@ -75,7 +76,8 @@ extension Timeline {
             height: try c.decode(Int.self, forKey: .height),
             settingsConfigured: (try? c.decode(Bool.self, forKey: .settingsConfigured)) ?? false,
             folderId: try? c.decode(String.self, forKey: .folderId),
-            tracks: try c.decode([Track].self, forKey: .tracks)
+            tracks: try c.decode([Track].self, forKey: .tracks),
+            cameras: (try? c.decode([Camera3D].self, forKey: .cameras)) ?? []
         )
     }
 }
@@ -185,6 +187,16 @@ struct Clip: Codable, Sendable, Equatable, Identifiable {
     var cropTrack: KeyframeTrack<Crop>?
     var volumeTrack: KeyframeTrack<Double>?
 
+    // 3D Layer Properties
+    var is3DLayer: Bool?
+    var positionZ: Double?
+    var rotationX: Double?
+    var rotationY: Double?
+    var positionZTrack: KeyframeTrack<Double>?
+    var rotationXTrack: KeyframeTrack<Double>?
+    var rotationYTrack: KeyframeTrack<Double>?
+    var rotationZTrack: KeyframeTrack<Double>?
+
     var effects: [Effect]?
 
     /// How this clip composites over the tracks below it. nil = normal (source-over).
@@ -202,6 +214,7 @@ struct Clip: Codable, Sendable, Equatable, Identifiable {
         case linkGroupId, captionGroupId, multicamGroupId, textContent, textStyle, textAnimation, wordTimings
         case textFillMode
         case opacityTrack, positionTrack, scaleTrack, rotationTrack, cropTrack, volumeTrack
+        case is3DLayer, positionZ, rotationX, rotationY, positionZTrack, rotationXTrack, rotationYTrack, rotationZTrack
         case effects, blendMode
         case isAdjustmentLayer, isHoldout, trackMatteId, trackMatteMode
     }
@@ -369,6 +382,10 @@ extension Clip {
         rotationTrack = clampedKeyframeTrack(rotationTrack)
         cropTrack = clampedKeyframeTrack(cropTrack)
         volumeTrack = clampedKeyframeTrack(volumeTrack)
+        positionZTrack = clampedKeyframeTrack(positionZTrack)
+        rotationXTrack = clampedKeyframeTrack(rotationXTrack)
+        rotationYTrack = clampedKeyframeTrack(rotationYTrack)
+        rotationZTrack = clampedKeyframeTrack(rotationZTrack)
     }
 
     mutating func rescaleKeyframes(by scale: Double) {
@@ -378,6 +395,10 @@ extension Clip {
         rotationTrack = rescaledKeyframeTrack(rotationTrack, by: scale)
         cropTrack = rescaledKeyframeTrack(cropTrack, by: scale)
         volumeTrack = rescaledKeyframeTrack(volumeTrack, by: scale)
+        positionZTrack = rescaledKeyframeTrack(positionZTrack, by: scale)
+        rotationXTrack = rescaledKeyframeTrack(rotationXTrack, by: scale)
+        rotationYTrack = rescaledKeyframeTrack(rotationYTrack, by: scale)
+        rotationZTrack = rescaledKeyframeTrack(rotationZTrack, by: scale)
     }
 
     private func clampedKeyframeTrack<V: Codable & Sendable & Equatable>(
@@ -496,6 +517,14 @@ extension Clip {
             rotationTrack: try? c.decode(KeyframeTrack<Double>.self, forKey: .rotationTrack),
             cropTrack: try? c.decode(KeyframeTrack<Crop>.self, forKey: .cropTrack),
             volumeTrack: try? c.decode(KeyframeTrack<Double>.self, forKey: .volumeTrack),
+            is3DLayer: try? c.decode(Bool.self, forKey: .is3DLayer),
+            positionZ: try? c.decode(Double.self, forKey: .positionZ),
+            rotationX: try? c.decode(Double.self, forKey: .rotationX),
+            rotationY: try? c.decode(Double.self, forKey: .rotationY),
+            positionZTrack: try? c.decode(KeyframeTrack<Double>.self, forKey: .positionZTrack),
+            rotationXTrack: try? c.decode(KeyframeTrack<Double>.self, forKey: .rotationXTrack),
+            rotationYTrack: try? c.decode(KeyframeTrack<Double>.self, forKey: .rotationYTrack),
+            rotationZTrack: try? c.decode(KeyframeTrack<Double>.self, forKey: .rotationZTrack),
             effects: try? c.decode([Effect].self, forKey: .effects),
             blendMode: try? c.decode(BlendMode.self, forKey: .blendMode),
             isAdjustmentLayer: (try? c.decode(Bool.self, forKey: .isAdjustmentLayer)) ?? false,

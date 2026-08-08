@@ -265,3 +265,17 @@ extension KeyframeTrack where Value: KeyframeInterpolatable {
         return 3 * u * u * t * c1.y + 3 * u * t * t * (1.0 + c2.y) + t * t * t
     }
 }
+
+struct AnimTriple: Codable, Sendable, Equatable, Hashable, KeyframeInterpolatable {
+    var a: Double
+    var b: Double
+    var c: Double
+
+    static func keyframeInterpolate(_ from: AnimTriple, _ to: AnimTriple, t: Double) -> AnimTriple {
+        AnimTriple(
+            a: Double.keyframeInterpolate(from.a, to.a, t: t),
+            b: Double.keyframeInterpolate(from.b, to.b, t: t),
+            c: Double.keyframeInterpolate(from.c, to.c, t: t)
+        )
+    }
+}

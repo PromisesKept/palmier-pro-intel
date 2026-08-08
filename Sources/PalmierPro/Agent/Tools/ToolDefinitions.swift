@@ -69,6 +69,7 @@ enum ToolName: String, CaseIterable, Sendable {
     case applyRotoscoping = "apply_rotoscoping"
     case addParticleSystem = "add_particle_system"
     case setTextAnimation = "set_text_animation"
+    case set3dCamera = "set_3d_camera"
 
     // Color & effects
     case applyColor = "apply_color"
@@ -1130,6 +1131,30 @@ enum ToolDefinitions {
                     "pathId": ["type": "string", "description": "Motion path or vector mask ID for Text-on-Path."],
                 ],
                 required: ["clipId"]
+            )
+        ),
+        AgentTool(
+            name: .set3dCamera,
+            description: "Set up and animate the 3D camera.",
+            inputSchema: objectSchema(
+                properties: [
+                    "camera_name": ["type": "string"],
+                    "position_x": ["type": "number"],
+                    "position_y": ["type": "number"],
+                    "position_z": ["type": "number"],
+                    "rotation_x": ["type": "number"],
+                    "rotation_y": ["type": "number"],
+                    "rotation_z": ["type": "number"],
+                    "fov": ["type": "number"],
+                    "zoom": ["type": "number"],
+                    "depth_of_field": ["type": "boolean"],
+                    "focus_distance": ["type": "number"],
+                    "aperture": ["type": "number"],
+                    "shake": ["type": "boolean"],
+                    "shake_amplitude": ["type": "number"],
+                    "shake_frequency": ["type": "number"],
+                    "clip_ids": ["type": "array", "items": ["type": "string"] as [String: Any]] as [String: Any]
+                ]
             )
         ),
         AgentTool(
