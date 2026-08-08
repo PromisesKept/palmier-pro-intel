@@ -67,6 +67,7 @@ enum ToolName: String, CaseIterable, Sendable {
     case addMask = "add_mask"
     case applyRotoscoping = "apply_rotoscoping"
     case addParticleSystem = "add_particle_system"
+    case setTextAnimation = "set_text_animation"
 
     // Color & effects
     case applyColor = "apply_color"
@@ -1098,6 +1099,21 @@ enum ToolDefinitions {
                     "birthRate": ["type": "number", "description": "Particles per second."],
                     "lifetime": ["type": "number", "description": "Particle lifetime in seconds."],
                     "velocity": ["type": "number", "description": "Initial velocity in px/sec."],
+                ],
+                required: ["clipId"]
+            )
+        ),
+        AgentTool(
+            name: .setTextAnimation,
+            description: "Apply Advanced Kinetic Typography & Character Animator (Character Offset, Letter/Line Spacing, Text-on-Path / Text-on-Mask, Character Warp, Per-character Randomization). Pass `clipId`, `preset` ('characterAnimator', 'characterWarp', 'textPathCurve', 'characterRandomizer'), `letterSpacing`, `lineSpacing`, `perCharacterRandom`, `pathId`.",
+            inputSchema: objectSchema(
+                properties: [
+                    "clipId": ["type": "string", "description": "Target text clip ID."],
+                    "preset": ["type": "string", "enum": ["characterAnimator", "characterWarp", "textPathCurve", "characterRandomizer"], "description": "Character animator preset."],
+                    "letterSpacing": ["type": "number", "description": "Letter spacing adjustment."],
+                    "lineSpacing": ["type": "number", "description": "Line spacing adjustment."],
+                    "perCharacterRandom": ["type": "boolean", "description": "Per-character randomization / jitter."],
+                    "pathId": ["type": "string", "description": "Motion path or vector mask ID for Text-on-Path."],
                 ],
                 required: ["clipId"]
             )

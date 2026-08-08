@@ -10,6 +10,11 @@ struct TextAnimation: Codable, Sendable, Equatable {
     var preset: Preset = .none
     var perWordFrames: Int = 6
     var highlight: TextStyle.RGBA?
+    var pathId: String?
+    var letterSpacing: Double = 0.0
+    var lineSpacing: Double = 0.0
+    var characterOffset: Int = 0
+    var perCharacterRandom: Bool = false
 
     enum Preset: String, Codable, CaseIterable, Sendable {
         case none
@@ -17,8 +22,10 @@ struct TextAnimation: Codable, Sendable, Equatable {
         case fadeIn, popIn, slideUp, typewriter, elasticBounce
         // Per word.
         case wordReveal, wordSlide, wordPop, wordCycle, wordElastic, highlightPop, highlightBlock
+        // Advanced Kinetic Character Animator
+        case characterAnimator, characterWarp, textPathCurve, characterRandomizer
 
-        enum RenderMode { case entrance, perWord, typewriter }
+        enum RenderMode { case entrance, perWord, typewriter, character }
 
         var renderMode: RenderMode {
             switch self {
@@ -26,6 +33,7 @@ struct TextAnimation: Codable, Sendable, Equatable {
             case .typewriter: .typewriter
             case .wordReveal, .wordSlide, .wordPop, .wordCycle, .wordElastic,
                  .highlightPop, .highlightBlock: .perWord
+            case .characterAnimator, .characterWarp, .textPathCurve, .characterRandomizer: .character
             }
         }
 
@@ -47,6 +55,10 @@ struct TextAnimation: Codable, Sendable, Equatable {
             case .wordElastic: L10n.key("Word Elastic")
             case .highlightPop: L10n.key("Highlight")
             case .highlightBlock: L10n.key("Highlight Block")
+            case .characterAnimator: L10n.key("Character Animator")
+            case .characterWarp: L10n.key("Character Warp")
+            case .textPathCurve: L10n.key("Text-on-Path")
+            case .characterRandomizer: L10n.key("Character Randomizer")
             }
         }
 

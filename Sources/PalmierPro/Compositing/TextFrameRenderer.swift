@@ -38,7 +38,7 @@ enum TextFrameRenderer {
             case .typewriter:
                 return renderTypewriter(clip: clip, content: content, style: style, boxes: boxes, raster: raster,
                                         fontSize: fontSize, frame: frame, renderSize: renderSize)
-            case .entrance:
+            case .entrance, .character:
                 break
             }
         }
