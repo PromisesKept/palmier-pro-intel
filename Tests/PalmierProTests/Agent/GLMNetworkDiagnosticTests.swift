@@ -9,6 +9,10 @@ struct GLMNetworkDiagnosticTests {
         GLMKeychain.load() ?? "454921beaf4640bdb6d60915a0d6fd83.lnXjBWF29911rDT9"
     }
 
+    private var dummyContext: AgentRequestContext {
+        AgentRequestContext(sessionID: "diagnostic", origin: .init(source: "test", sessionID: "diagnostic"))
+    }
+
     // MARK: - Diagnostic Test 1: Simple Prompt
 
     @Test func testSimplePromptConnection() async throws {
@@ -27,7 +31,8 @@ struct GLMNetworkDiagnosticTests {
             let stream = client.stream(
                 system: "You are a helpful assistant.",
                 tools: [],
-                messages: [AnthropicMessage(role: .user, content: [["type": "text", "text": "hello"]])]
+                messages: [AgentRequestMessage(role: .user, content: [.text("hello")])],
+                context: dummyContext
             )
             for try await event in stream {
                 eventsCount += 1
@@ -59,7 +64,8 @@ struct GLMNetworkDiagnosticTests {
             let stream = client.stream(
                 system: fullSystem,
                 tools: [],
-                messages: [AnthropicMessage(role: .user, content: [["type": "text", "text": "hi"]])]
+                messages: [AgentRequestMessage(role: .user, content: [.text("hi")])],
+                context: dummyContext
             )
             for try await event in stream {
                 eventsCount += 1
@@ -81,7 +87,7 @@ struct GLMNetworkDiagnosticTests {
         print("\n=== DIAGNOSTIC 3: Full In-App Tools (without system prompt) ===")
         let client = GLMClient(apiKey: key, modelName: "glm-5.2")
         let tools = ToolDefinitions.inAppAgent.map {
-            AnthropicToolSchema(name: $0.name.rawValue, description: $0.description, inputSchema: $0.inputSchema)
+            AgentToolSchema(name: $0.name.rawValue, description: $0.description, inputSchema: $0.inputSchema)
         }
         print("Tools count: \(tools.count)")
 
@@ -90,7 +96,8 @@ struct GLMNetworkDiagnosticTests {
             let stream = client.stream(
                 system: "You are a video editing assistant.",
                 tools: tools,
-                messages: [AnthropicMessage(role: .user, content: [["type": "text", "text": "hello"]])]
+                messages: [AgentRequestMessage(role: .user, content: [.text("hello")])],
+                context: dummyContext
             )
             for try await event in stream {
                 eventsCount += 1
@@ -113,7 +120,7 @@ struct GLMNetworkDiagnosticTests {
         let client = GLMClient(apiKey: key, modelName: "glm-5.2")
         let fullSystem = await AgentInstructions.serverInstructions + AgentInstructions.skillsSection(SkillStore.shared.skillIndex)
         let tools = ToolDefinitions.inAppAgent.map {
-            AnthropicToolSchema(name: $0.name.rawValue, description: $0.description, inputSchema: $0.inputSchema)
+            AgentToolSchema(name: $0.name.rawValue, description: $0.description, inputSchema: $0.inputSchema)
         }
 
         print("Full System len: \(fullSystem.count), Tools count: \(tools.count)")
@@ -122,7 +129,8 @@ struct GLMNetworkDiagnosticTests {
             let stream = client.stream(
                 system: fullSystem,
                 tools: tools,
-                messages: [AnthropicMessage(role: .user, content: [["type": "text", "text": "hello"]])]
+                messages: [AgentRequestMessage(role: .user, content: [.text("hello")])],
+                context: dummyContext
             )
             for try await event in stream {
                 eventsCount += 1
