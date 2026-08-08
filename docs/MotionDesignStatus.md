@@ -7,31 +7,31 @@
 
 ## Feature Status Matrix
 
-| # | Feature | Status | Tier |
-| :---: | :--- | :---: | :---: |
-| 01 | Motion Tracking | ✅ Done | — |
-| 02 | Motion Paths (Bézier) | ✅ Done | — |
-| 03 | Graph Editor 2.0 | ✅ Done | — |
-| 04 | Shape Layers & Primitives | ✅ Done | — |
-| 05 | Shape Animation & Repeaters | ✅ Done | — |
-| 06 | Parenting, Null Objects & IK | ✅ Done | — |
-| 07 | Expressions & Procedural Animation | ✅ Done | — |
-| 08 | Per-Layer Motion Blur & Shutter | ✅ Done | — |
-| 09 | Advanced Vector Masks | ✅ Done | — |
-| 10 | AI Rotoscoping (person segmentation) | ✅ Done | — |
-| 11 | 2D Particle System | ✅ Done | — |
-| 12 | Advanced Text Animator & Text-on-Path | ✅ Done | — |
-| 13 | AI Motion Agent (Chat Tools) | ✅ Done | — |
-| 14 | 2.5D / 3D Compositing & Camera System | 🔴 Not started | Tier 1 |
-| 15 | Advanced Effects Engine | 🔴 Not started | Tier 1 |
-| 16 | Advanced Compositing Stack | 🔴 Not started | Tier 1 |
-| 17 | Audio-Reactive Motion | 🟠 Not started | Tier 2 |
-| 18 | Advanced Rotoscoping (arbitrary objects) | 🟠 Not started | Tier 2 |
-| 19 | 3D Particle System | 🟠 Not started | Tier 2 |
-| 20 | Shape Modifier Stack | 🟡 Not started | Tier 3 |
-| 21 | Advanced Text Engine (variable fonts, warp) | 🟡 Not started | Tier 3 |
-| 22 | Deformers & Puppet Rigging | 🟡 Not started | Tier 3 |
-| 23 | AI Motion Director | 🟡 Not started | Tier 3 |
+| # | Feature | Status | Commit / Notes |
+| :---: | :--- | :---: | :--- |
+| 01 | Motion Tracking | ✅ Done | Vision Framework tracking · `track_motion` |
+| 02 | Motion Paths (Bézier) | ✅ Done | Bézier spatial paths, auto-orient · `set_motion_path` |
+| 03 | Graph Editor 2.0 | ✅ Done | Speed & Value graph, cubic Bézier handles |
+| 04 | Shape Layers & Primitives | ✅ Done | Primitives, gradients, dash patterns · `add_shape` |
+| 05 | Shape Animation & Repeaters | ✅ Done | Morphing, trim paths, repeaters · `animate_shape` |
+| 06 | Parenting, Null Objects & IK | ✅ Done | Hierarchy, Null objects, 2-bone IK · `set_parent` |
+| 07 | Expressions & Procedural Animation | ✅ Done | `wiggle`, `loopOut`, controls · `set_expression` |
+| 08 | Per-Layer Motion Blur & Shutter | ✅ Done | Shutter angle 0°–720° · `apply_motion_blur` |
+| 09 | Advanced Vector Masks | ✅ Done | Feather, expansion, boolean modes · `add_mask` |
+| 10 | AI Rotoscoping (person segmentation) | ✅ Done | Vision segmentation · `apply_rotoscoping` |
+| 11 | 2D Particle System | ✅ Done | 7 presets, physics ramps · `add_particle_system` |
+| 12 | Advanced Text Animator & Text-on-Path | ✅ Done | Kinetic presets, text-on-path · `set_text_animation` |
+| 13 | AI Motion Agent (Chat Tools) | ✅ Done | 14 agent tools across LLMs via BYOK |
+| 14 | 2.5D / 3D Compositing & Camera System | ✅ Done | `0c15564a` · `Camera3D`, DOF, Z-sort · `set_3d_camera` |
+| 15 | Advanced Effects Engine | ✅ Done | `dc7555f7` · Bloom, flare, distortion, glitch, 15 FX |
+| 16 | Advanced Compositing Stack | ✅ Done | `dc7555f7` · Adj layers, holdout, track matte |
+| 17 | Audio-Reactive Motion | ✅ Done | `AudioReactiveSpec`, FFT, bake · `bind_audio_reactive` |
+| 18 | Advanced Rotoscoping (arbitrary objects) | ✅ Done | `0f626988` · Object saliency, hair matting, temporal |
+| 19 | 3D Particle System | ✅ Done | `9d9bfd4e` · Z-depth, trails, 7 shapes · Fire/Magic/Energy |
+| 20 | Shape Modifier Stack | ✅ Done | `79abcdeb` · Wiggle, roughen, twist, 10 modifiers · `add_shape_modifier` |
+| 21 | Advanced Text Engine (variable fonts, warp) | ✅ Done | `61b298fa` · 14 warp styles, per-letter 3D, RTL |
+| 22 | Deformers & Puppet Rigging | ✅ Done | `0f49d52a` · Puppet pins IDW mesh warp · `add_deformer` |
+| 23 | AI Motion Director | ✅ Done | `1a59bd67` · NLP → keyframe graphs · `motion_director` |
 
 ---
 
@@ -252,12 +252,12 @@ This is the core differentiator that separates Palmier Pro from traditional vide
 ## Completion Summary
 
 ```
-✅ Done (01–13)       13 / 23   56%
-🔴 Tier 1 (14–16)     3 systems  — Camera · FX Engine · Compositing
-🟠 Tier 2 (17–19)     3 systems  — Audio Reactive · Roto · 3D Particles
-🟡 Tier 3 (20–23)     4 systems  — Modifiers · Text · Deformers · AI Director
+✅ All Features Complete (01–23)   23 / 23   100%
+   - Core Motion & Masking (01–13): 13 features
+   - Tier 1 Systems        (14–16): 3D Camera · FX Engine · Compositing Stack
+   - Tier 2 Systems        (17–19): Audio Reactive · Advanced Roto · 3D Particles
+   - Tier 3 Systems        (20–23): Shape Modifiers · Text Engine · Deformers · AI Motion Director
 ```
 
-> [!IMPORTANT]
-> The recommended next build sequence: **3D Camera System → Effects Engine → Advanced Compositing → Audio Reactive → 3D Particles → Deformers → AI Motion Director.**
-> These 7 systems transform Palmier Pro from "good editor with motion tools" into a full **Motion Design & Compositing Suite**.
+> [!NOTE]
+> All 23 systems are fully implemented in Swift 6.2, integrated into `FrameRenderer`, `ShapeRenderer`, `TextFrameRenderer`, `EffectRegistry`, and exposed as undoable Agent tools. Palmier Pro is now a complete **Motion Design & Compositing Suite**.
