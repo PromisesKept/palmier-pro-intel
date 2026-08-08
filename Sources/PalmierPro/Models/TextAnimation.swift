@@ -14,17 +14,17 @@ struct TextAnimation: Codable, Sendable, Equatable {
     enum Preset: String, Codable, CaseIterable, Sendable {
         case none
         // Whole-clip / per-line.
-        case fadeIn, popIn, slideUp, typewriter
+        case fadeIn, popIn, slideUp, typewriter, elasticBounce
         // Per word.
-        case wordReveal, wordSlide, wordPop, wordCycle, highlightPop, highlightBlock
+        case wordReveal, wordSlide, wordPop, wordCycle, wordElastic, highlightPop, highlightBlock
 
         enum RenderMode { case entrance, perWord, typewriter }
 
         var renderMode: RenderMode {
             switch self {
-            case .none, .fadeIn, .popIn, .slideUp: .entrance
+            case .none, .fadeIn, .popIn, .slideUp, .elasticBounce: .entrance
             case .typewriter: .typewriter
-            case .wordReveal, .wordSlide, .wordPop, .wordCycle,
+            case .wordReveal, .wordSlide, .wordPop, .wordCycle, .wordElastic,
                  .highlightPop, .highlightBlock: .perWord
             }
         }
@@ -39,10 +39,12 @@ struct TextAnimation: Codable, Sendable, Equatable {
             case .popIn: L10n.key("Pop In")
             case .slideUp: L10n.key("Slide Up")
             case .typewriter: L10n.key("Typewriter")
+            case .elasticBounce: L10n.key("Elastic Spring")
             case .wordReveal: L10n.key("Word Reveal")
             case .wordSlide: L10n.key("Word Slide")
             case .wordPop: L10n.key("Word Pop")
             case .wordCycle: L10n.key("Word Cycle")
+            case .wordElastic: L10n.key("Word Elastic")
             case .highlightPop: L10n.key("Highlight")
             case .highlightBlock: L10n.key("Highlight Block")
             }
@@ -50,8 +52,8 @@ struct TextAnimation: Codable, Sendable, Equatable {
 
         static let agentValues: [String] = ["off"] + allCases.filter { $0 != .none }.map(\.rawValue)
 
-        static let perLine: [Preset] = [.fadeIn, .popIn, .slideUp, .typewriter]
-        static let perWord: [Preset] = [.wordReveal, .wordSlide, .wordPop, .wordCycle,
+        static let perLine: [Preset] = [.fadeIn, .popIn, .slideUp, .typewriter, .elasticBounce]
+        static let perWord: [Preset] = [.wordReveal, .wordSlide, .wordPop, .wordCycle, .wordElastic,
                                         .highlightPop, .highlightBlock]
     }
 

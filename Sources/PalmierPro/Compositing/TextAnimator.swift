@@ -29,6 +29,10 @@ enum TextAnimator {
             return ClipState(opacity: Float(t), scale: 0.6 + 0.4 * CGFloat(t))
         case .slideUp:
             return ClipState(opacity: Float(t), dy: 0.05 * (1 - CGFloat(t)))
+        case .elasticBounce:
+            let u = linear(rel, start: 0, dur: dur * 2)
+            let s = elasticSpring(u)
+            return ClipState(opacity: Float(min(1, u * 3)), scale: s, dy: 0.08 * (1 - s))
         default:
             return .identity
         }
@@ -54,6 +58,11 @@ enum TextAnimator {
         case .wordPop:
             let u = linear(rel, start: word.startFrame, dur: hand)
             return WordState(opacity: Float(smoothstep(u)), scale: 0.6 + 0.4 * overshoot(u),
+                             color: activeTint(anim, word, rel, base))
+        case .wordElastic:
+            let u = linear(rel, start: word.startFrame, dur: hand * 2)
+            let s = elasticSpring(u)
+            return WordState(opacity: Float(min(1, u * 3)), scale: s, dy: 0.1 * (1 - s),
                              color: activeTint(anim, word, rel, base))
         case .wordCycle:
             let on = activeRamp(rel, word: word, ramp: hand)
@@ -121,6 +130,14 @@ enum TextAnimator {
     private static func overshoot(_ t: Double) -> CGFloat {
         let s = 1.70158, p = t - 1
         return CGFloat(1 + (s + 1) * p * p * p + s * p * p)
+    }
+
+    /// Elastic spring physics curve with damped oscillation (scale, position, bounce)
+    private static func elasticSpring(_ t: Double) -> CGFloat {
+        guard t > 0 else { return 0 }
+        guard t < 1 else { return 1 }
+        let p = 0.3
+        return CGFloat(pow(2, -10 * t) * sin((t - p / 4) * (2 * .pi) / p) + 1)
     }
 
     /// 0 outside the active span, with the ramp shortened so fast words reach 1.
