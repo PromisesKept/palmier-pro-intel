@@ -158,6 +158,7 @@ struct Clip: Codable, Sendable, Equatable, Identifiable {
     var parentId: String?
     var motionBlur: MotionBlurSpec?
     var vectorMasks: [VectorMask]?
+    var rotoscoping: RotoscopingSpec?
 
     // Text clips only.
     var textContent: String?

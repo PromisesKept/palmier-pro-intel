@@ -65,6 +65,7 @@ enum ToolName: String, CaseIterable, Sendable {
     case addExpressionControl = "add_expression_control"
     case applyMotionBlur = "apply_motion_blur"
     case addMask = "add_mask"
+    case applyRotoscoping = "apply_rotoscoping"
 
     // Color & effects
     case applyColor = "apply_color"
@@ -1067,6 +1068,21 @@ enum ToolDefinitions {
                     "feather": ["type": "number", "description": "Feather blur radius in pixels."],
                     "expansion": ["type": "number", "description": "Expansion/contraction in pixels."],
                     "isInverted": ["type": "boolean", "description": "Invert mask selection."],
+                ],
+                required: ["clipId"]
+            )
+        ),
+        AgentTool(
+            name: .applyRotoscoping,
+            description: "Apply AI Rotoscoping, Object Roto, AI Background Removal (Apple Vision person & object segmentation), Edge Refinement, and Motion Tracker linking. Pass `clipId`, `mode` ('personSegmentation', 'foregroundObject', 'smartBezier'), `edgeSoftness` (px), `erosionDilation` (px), `isInverted`, `trackedMotionId`.",
+            inputSchema: objectSchema(
+                properties: [
+                    "clipId": ["type": "string", "description": "Target clip ID."],
+                    "mode": ["type": "string", "enum": ["personSegmentation", "foregroundObject", "smartBezier"], "description": "Roto mode."],
+                    "edgeSoftness": ["type": "number", "description": "Edge softness blur radius in pixels."],
+                    "erosionDilation": ["type": "number", "description": "Edge erosion (-) or expansion (+) in pixels."],
+                    "isInverted": ["type": "boolean", "description": "Invert selection (e.g. background removal vs subject extraction)."],
+                    "trackedMotionId": ["type": "string", "description": "Linked motion tracking ID."],
                 ],
                 required: ["clipId"]
             )
