@@ -25,10 +25,11 @@ extension ToolExecutor {
 
         editor.undo.perform("Add Expression Control") {
             if let loc = editor.findClip(id: clipId) {
-                if editor.timeline.tracks[loc.trackIndex].clips[loc.clipIndex].expressionControls == nil {
-                    editor.timeline.tracks[loc.trackIndex].clips[loc.clipIndex].expressionControls = []
-                }
-                editor.timeline.tracks[loc.trackIndex].clips[loc.clipIndex].expressionControls?.append(control)
+                var clip = editor.timeline.tracks[loc.trackIndex].clips[loc.clipIndex]
+                var controls = clip.expressionControls ?? []
+                controls.append(control)
+                clip.expressionControls = controls
+                editor.timeline.tracks[loc.trackIndex].clips[loc.clipIndex] = clip
             }
         }
         editor.notifyTimelineChanged()

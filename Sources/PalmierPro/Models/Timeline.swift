@@ -160,6 +160,8 @@ struct Clip: Codable, Sendable, Equatable, Identifiable {
     var vectorMasks: [VectorMask]?
     var rotoscoping: RotoscopingSpec?
     var particleSystem: ParticleSpec?
+    var shapeLayer: ShapeLayer?
+    var expressionControls: [ExpressionControl]?
 
     // Text clips only.
     var textContent: String?

@@ -73,12 +73,28 @@ struct TextAnimation: Codable, Sendable, Equatable {
 
     static let defaultHighlight = TextStyle.RGBA(r: 1, g: 0.85, b: 0, a: 1)
 
-    private enum CodingKeys: String, CodingKey { case preset, perWordFrames, highlight }
+    private enum CodingKeys: String, CodingKey {
+        case preset, perWordFrames, highlight, pathId, letterSpacing, lineSpacing, characterOffset, perCharacterRandom
+    }
 
-    init(preset: Preset = .none, perWordFrames: Int = 6, highlight: TextStyle.RGBA? = nil) {
+    init(
+        preset: Preset = .none,
+        perWordFrames: Int = 6,
+        highlight: TextStyle.RGBA? = nil,
+        pathId: String? = nil,
+        letterSpacing: Double = 0.0,
+        lineSpacing: Double = 0.0,
+        characterOffset: Int = 0,
+        perCharacterRandom: Bool = false
+    ) {
         self.preset = preset
         self.perWordFrames = perWordFrames
         self.highlight = highlight
+        self.pathId = pathId
+        self.letterSpacing = letterSpacing
+        self.lineSpacing = lineSpacing
+        self.characterOffset = characterOffset
+        self.perCharacterRandom = perCharacterRandom
     }
 
     init(from decoder: Decoder) throws {
