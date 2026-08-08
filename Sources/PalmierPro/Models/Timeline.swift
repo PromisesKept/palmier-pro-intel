@@ -156,6 +156,7 @@ struct Clip: Codable, Sendable, Equatable, Identifiable {
     var captionGroupId: String?
     var multicamGroupId: String?
     var parentId: String?
+    var motionBlur: MotionBlurSpec?
 
     // Text clips only.
     var textContent: String?

@@ -63,6 +63,7 @@ enum ToolName: String, CaseIterable, Sendable {
     case solveIK = "solve_ik"
     case setExpression = "set_expression"
     case addExpressionControl = "add_expression_control"
+    case applyMotionBlur = "apply_motion_blur"
 
     // Color & effects
     case applyColor = "apply_color"
@@ -1039,6 +1040,20 @@ enum ToolDefinitions {
                     "defaultValue": ["type": "number", "description": "Default numeric value."],
                 ],
                 required: ["clipId", "name"]
+            )
+        ),
+        AgentTool(
+            name: .applyMotionBlur,
+            description: "Configure per-layer Motion Blur with Shutter Angle, Shutter Phase, and Adaptive Directional Blur sampling. Pass `clipId`, `isEnabled`, `shutterAngle` (default 180°), `shutterPhase` (default -90°), `isAdaptive`.",
+            inputSchema: objectSchema(
+                properties: [
+                    "clipId": ["type": "string", "description": "Target clip ID."],
+                    "isEnabled": ["type": "boolean", "description": "Enable or disable Motion Blur."],
+                    "shutterAngle": ["type": "number", "description": "Shutter angle in degrees (0...720, default 180°)."],
+                    "shutterPhase": ["type": "number", "description": "Shutter phase offset in degrees (default -90°)."],
+                    "isAdaptive": ["type": "boolean", "description": "Enable adaptive sampling based on velocity."],
+                ],
+                required: ["clipId"]
             )
         ),
         AgentTool(
