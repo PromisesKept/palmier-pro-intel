@@ -187,6 +187,7 @@ struct GLMClient: AgentClient {
             ),
             options: [.sortedKeys]
         )
+        request.httpBody = bodyData
         request.setValue("\(bodyData.count)", forHTTPHeaderField: "content-length")
         Log.agent.notice("GLMClient httpBody size=\(bodyData.count) bytes")
 
