@@ -49,6 +49,7 @@ enum ToolName: String, CaseIterable, Sendable {
     case removeWords = "remove_words"
     case removeSilence = "remove_silence"
     case detectBeats = "detect_beats"
+    case bindAudioReactive = "bind_audio_reactive"
 
     // Text & captions
     case addTexts = "add_texts"
@@ -71,6 +72,8 @@ enum ToolName: String, CaseIterable, Sendable {
     case addParticleSystem = "add_particle_system"
     case setTextAnimation = "set_text_animation"
     case set3dCamera = "set_3d_camera"
+    case motionDirector = "motion_director"
+    case addDeformer = "add_deformer"
 
     // Color & effects
     case applyColor = "apply_color"
@@ -1079,6 +1082,20 @@ enum ToolDefinitions {
             )
         ),
         AgentTool(
+            name: .motionDirector,
+            description: "Applies rule-based AI motion directing to a clip by parsing a natural-language motion description into animated keyframe tracks (position, scale, rotation, opacity, motion blur, and effects). Supports entrance/exit directions (left, right, top, bottom, center), speed/durations, scale styles (punchIn, popIn, growIn, shrinkIn), elastic/spring overshoot, camera shake, energy levels, and easing styles. When preview_only is true, returns the plan and generated keyframes without modifying the clip.",
+            inputSchema: objectSchema(
+                properties: [
+                    "clip_id": ["type": "string", "description": "Target clip ID."],
+                    "clipId": ["type": "string", "description": "Target clip ID (alias for clip_id)."],
+                    "description": ["type": "string", "description": "Natural-language description of desired motion (e.g. 'Fly in from left fast with elastic bounce and motion blur')."],
+                    "preview_only": ["type": "boolean", "description": "Optional. If true, returns generated keyframes and motion plan summary without applying edits."],
+                    "previewOnly": ["type": "boolean", "description": "Optional. Alias for preview_only."],
+                ],
+                required: ["description"]
+            )
+        ),
+        AgentTool(
             name: .addMask,
             description: "Add a vector mask to a video or image clip. Returns the generated mask ID. Masks composite together using the given blendMode. A vector mask cuts out or masks the clip's content based on its shape. Points are normalized (0-1). Currently creates a simple quad mask as a starting point. Undoable.",
             inputSchema: objectSchema(
@@ -1199,6 +1216,76 @@ enum ToolDefinitions {
                     "shake_frequency": ["type": "number"],
                     "clip_ids": ["type": "array", "items": ["type": "string"] as [String: Any]] as [String: Any]
                 ]
+            )
+        ),
+        AgentTool(
+            name: .bindAudioReactive,
+            description: "Bind an audio clip's frequency band energy (bass, midrange, treble, or custom Hz range) to animate a target video/text clip property (scale, opacity, rotation, positionX, positionY, effectParam). Computes FFT energy with attack/release smoothing and bakes keyframes onto the target clip.",
+            inputSchema: objectSchema(
+                properties: [
+                    "targetClipId": ["type": "string", "description": "ID of the target clip to animate."],
+                    "sourceAudioClipId": ["type": "string", "description": "ID of the source audio clip providing energy."],
+                    "targetProperty": ["type": "string", "enum": ["scale", "opacity", "rotation", "positionX", "positionY", "effectParam"], "description": "Property to drive with audio energy."],
+                    "frequencyBand": ["type": "string", "enum": ["bass", "midrange", "treble", "custom"], "description": "Frequency band (bass: 20-250Hz, midrange: 250-4000Hz, treble: 4000-20000Hz, custom). Default: bass."],
+                    "customMinHz": ["type": "number", "description": "Minimum frequency in Hz when frequencyBand is custom."],
+                    "customMaxHz": ["type": "number", "description": "Maximum frequency in Hz when frequencyBand is custom."],
+                    "minOutput": ["type": "number", "description": "Minimum output value for target property when energy is zero or below threshold."],
+                    "maxOutput": ["type": "number", "description": "Maximum output value for target property when energy is peak."],
+                    "threshold": ["type": "number", "description": "Energy threshold (0...1) below which output stays at minOutput."],
+                    "attackMs": ["type": "number", "description": "Attack time constant in milliseconds for response smoothing. Default: 20."],
+                    "releaseMs": ["type": "number", "description": "Release time constant in milliseconds for decay smoothing. Default: 100."],
+                    "targetEffectId": ["type": "string", "description": "ID of the target effect when targetProperty is effectParam."],
+                    "targetEffectParamName": ["type": "string", "description": "Name of the target effect parameter when targetProperty is effectParam."],
+                    "isActive": ["type": "boolean", "description": "Whether audio reactive binding is active."]
+                ],
+                required: ["targetClipId", "sourceAudioClipId", "targetProperty"]
+            )
+        ),
+        AgentTool(
+            name: .addDeformer,
+            description: "Add or update a deformer / puppet rigging tool on a clip. Supported deformer types: puppetPin, meshWarp, bezierWarp, bend, twist, springJoint. Pass `clipId`, `deformerType`, and type-specific parameters (puppetPins, meshGrid, bezierCorners, amount, axis, springPinAId, springPinBId, springRestLength, springStiffness, springDamping). Undoable.",
+            inputSchema: objectSchema(
+                properties: [
+                    "clipId": ["type": "string", "description": "Target clip ID."],
+                    "deformerType": ["type": "string", "enum": ["puppetPin", "meshWarp", "bezierWarp", "bend", "twist", "springJoint"], "description": "Deformer type."],
+                    "puppetPins": [
+                        "type": "array",
+                        "items": [
+                            "type": "object",
+                            "properties": [
+                                "id": ["type": "string"],
+                                "originalPosition": ["type": "array", "items": ["type": "number"]],
+                                "currentPosition": ["type": "array", "items": ["type": "number"]],
+                                "stiffness": ["type": "number"],
+                                "isFixed": ["type": "boolean"]
+                            ]
+                        ]
+                    ],
+                    "meshGrid": [
+                        "type": "object",
+                        "properties": [
+                            "cols": ["type": "integer"],
+                            "rows": ["type": "integer"],
+                            "displacements": [
+                                "type": "array",
+                                "items": ["type": "array", "items": ["type": "number"]]
+                            ]
+                        ]
+                    ],
+                    "bezierCorners": [
+                        "type": "array",
+                        "items": ["type": "array", "items": ["type": "number"]]
+                    ],
+                    "amount": ["type": "number", "description": "Amount for bend or twist deformers."],
+                    "axis": ["type": "array", "items": ["type": "number"], "description": "Axis center point [x, y] for bend or twist."],
+                    "springPinAId": ["type": "string", "description": "Pin A ID for spring joint."],
+                    "springPinBId": ["type": "string", "description": "Pin B ID for spring joint."],
+                    "springRestLength": ["type": "number", "description": "Rest length for spring joint."],
+                    "springStiffness": ["type": "number", "description": "Stiffness for spring joint."],
+                    "springDamping": ["type": "number", "description": "Damping factor for spring joint."],
+                    "enabled": ["type": "boolean", "description": "Whether deformer is enabled."]
+                ],
+                required: ["clipId", "deformerType"]
             )
         ),
         AgentTool(

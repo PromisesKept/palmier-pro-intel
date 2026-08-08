@@ -33,7 +33,7 @@ public struct PuppetPin: Codable, Sendable, Equatable, Identifiable {
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        self.id = try c.decode(String.self, forKey: .id)
+        self.id = (try? c.decode(String.self, forKey: .id)) ?? UUID().uuidString
         self.originalPosition = (try? c.decode(CGPoint.self, forKey: .originalPosition)) ?? .zero
         self.currentPosition = (try? c.decode(CGPoint.self, forKey: .currentPosition)) ?? .zero
         self.stiffness = (try? c.decode(Double.self, forKey: .stiffness)) ?? 1.0
@@ -149,5 +149,8 @@ extension DeformerSpec {
     }
     public static func twist(amount: Double = 0) -> DeformerSpec {
         DeformerSpec(type: .twist, amount: amount)
+    }
+    public static func springJoint(pinAId: String, pinBId: String, restLength: Double = 0, stiffness: Double = 1.0, damping: Double = 0.5) -> DeformerSpec {
+        DeformerSpec(type: .springJoint, springPinAId: pinAId, springPinBId: pinBId, springRestLength: restLength, springStiffness: stiffness, springDamping: damping)
     }
 }

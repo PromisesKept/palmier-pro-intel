@@ -383,6 +383,11 @@ enum FrameRenderer {
             }
         }
 
+        if let deformers = clip.deformers, !deformers.isEmpty {
+            let offset = frame - clip.startFrame
+            image = DeformerEngine.apply(image, deformers: deformers, frame: offset, renderSize: renderSize)
+        }
+
         image = EdgeRoundingKernel.apply(
             image,
             edgeRounding: clip.edgeRounding,
@@ -429,6 +434,10 @@ enum FrameRenderer {
                 guard let descriptor = EffectRegistry.descriptor(id: effect.type) else { continue }
                 image = descriptor.render(image, effect: effect, atOffset: offset)
             }
+        }
+        if let deformers = clip.deformers, !deformers.isEmpty {
+            let offset = frame - clip.startFrame
+            image = DeformerEngine.apply(image, deformers: deformers, frame: offset, renderSize: renderSize)
         }
         image = rotatedTextImage(image, clip: clip, frame: frame, renderSize: renderSize)
         image = image.premultiplyingAlpha()

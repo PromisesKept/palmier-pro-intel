@@ -171,6 +171,7 @@ struct Clip: Codable, Sendable, Equatable, Identifiable {
     var particleSystem: ParticleSpec?
     var shapeLayer: ShapeLayer?
     var expressionControls: [ExpressionControl]?
+    var audioReactiveSpecs: [AudioReactiveSpec]?
 
     // Text clips only.
     var textContent: String?
@@ -212,8 +213,9 @@ struct Clip: Codable, Sendable, Equatable, Identifiable {
         case trimStartFrame, trimEndFrame, speed, volume
         case fadeInFrames, fadeOutFrames, fadeInInterpolation, fadeOutInterpolation
         case opacity, transform, crop, edgeRounding, edgeSoftness
-        case linkGroupId, captionGroupId, multicamGroupId, textContent, textStyle, textAnimation, wordTimings
-        case textFillMode
+        case linkGroupId, captionGroupId, multicamGroupId
+        case parentId, motionBlur, vectorMasks, rotoscoping, particleSystem, shapeLayer, expressionControls, audioReactiveSpecs
+        case textContent, textStyle, textAnimation, wordTimings, textFillMode
         case opacityTrack, positionTrack, scaleTrack, rotationTrack, cropTrack, volumeTrack
         case is3DLayer, positionZ, rotationX, rotationY, positionZTrack, rotationXTrack, rotationYTrack, rotationZTrack
         case effects, deformers, blendMode
@@ -507,6 +509,14 @@ extension Clip {
             linkGroupId: try? c.decode(String.self, forKey: .linkGroupId),
             captionGroupId: try? c.decode(String.self, forKey: .captionGroupId),
             multicamGroupId: try? c.decode(String.self, forKey: .multicamGroupId),
+            parentId: try? c.decode(String.self, forKey: .parentId),
+            motionBlur: try? c.decode(MotionBlurSpec.self, forKey: .motionBlur),
+            vectorMasks: try? c.decode([VectorMask].self, forKey: .vectorMasks),
+            rotoscoping: try? c.decode(RotoscopingSpec.self, forKey: .rotoscoping),
+            particleSystem: try? c.decode(ParticleSpec.self, forKey: .particleSystem),
+            shapeLayer: try? c.decode(ShapeLayer.self, forKey: .shapeLayer),
+            expressionControls: try? c.decode([ExpressionControl].self, forKey: .expressionControls),
+            audioReactiveSpecs: try? c.decode([AudioReactiveSpec].self, forKey: .audioReactiveSpecs),
             textContent: try? c.decode(String.self, forKey: .textContent),
             textStyle: try? c.decode(TextStyle.self, forKey: .textStyle),
             textAnimation: try? c.decode(TextAnimation.self, forKey: .textAnimation),
@@ -527,6 +537,7 @@ extension Clip {
             rotationYTrack: try? c.decode(KeyframeTrack<Double>.self, forKey: .rotationYTrack),
             rotationZTrack: try? c.decode(KeyframeTrack<Double>.self, forKey: .rotationZTrack),
             effects: try? c.decode([Effect].self, forKey: .effects),
+            deformers: try? c.decode([DeformerSpec].self, forKey: .deformers),
             blendMode: try? c.decode(BlendMode.self, forKey: .blendMode),
             isAdjustmentLayer: (try? c.decode(Bool.self, forKey: .isAdjustmentLayer)) ?? false,
             isHoldout: (try? c.decode(Bool.self, forKey: .isHoldout)) ?? false,

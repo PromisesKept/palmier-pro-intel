@@ -65,6 +65,9 @@ extension ShapeModifier {
     public static func roundCorners(radius: Double = 8) -> ShapeModifier {
         ShapeModifier(type: .roundCorners, params: ["radius": radius])
     }
+    public static func mergePaths() -> ShapeModifier {
+        ShapeModifier(type: .mergePaths)
+    }
     public static func trimPaths(start: Double = 0, end: Double = 1, offset: Double = 0) -> ShapeModifier {
         ShapeModifier(type: .trimPaths, params: ["start": start, "end": end, "offset": offset])
     }

@@ -333,6 +333,9 @@ final class ToolExecutor {
         case .addParticleSystem:    return .ok(try await addParticleSystem(editor, args))
         case .setTextAnimation:    return .ok(try await setTextAnimation(editor, args))
         case .set3dCamera:       return .ok(try await set3DCamera(editor, args))
+        case .bindAudioReactive: return try await bindAudioReactive(editor, args)
+        case .addDeformer:       return .ok(try await addDeformer(editor, args))
+        case .motionDirector:    return .ok(try await motionDirector(editor, args))
 
         case .exportProject: return try await exportProject(editor, args)
         case .manageExports: return try manageExports(editor, args)
