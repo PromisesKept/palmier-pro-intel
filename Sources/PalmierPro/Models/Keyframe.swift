@@ -1,13 +1,15 @@
 import Foundation
 
 enum Interpolation: String, Codable, CaseIterable, Sendable {
-    case linear, hold, smooth
+    case linear, hold, smooth, step, overshoot, bounce, spring, bezier
 }
 
 struct Keyframe<Value: Codable & Sendable & Equatable>: Codable, Sendable, Equatable {
     var frame: Int
     var value: Value
     var interpolationOut: Interpolation = .smooth
+    var inHandle: CGPoint? = nil
+    var outHandle: CGPoint? = nil
 }
 
 struct KeyframeTrack<Value: Codable & Sendable & Equatable>: Codable, Sendable, Equatable {
@@ -233,9 +235,33 @@ extension KeyframeTrack where Value: KeyframeInterpolatable {
         let b = keyframes[bIdx]
         let raw = Double(frame - a.frame) / Double(b.frame - a.frame)
         switch a.interpolationOut {
-        case .hold:   return a.value
-        case .linear: return Value.keyframeInterpolate(a.value, b.value, t: raw)
-        case .smooth: return Value.keyframeInterpolate(a.value, b.value, t: smoothstep(raw))
+        case .hold, .step:
+            return a.value
+        case .linear:
+            return Value.keyframeInterpolate(a.value, b.value, t: raw)
+        case .smooth:
+            return Value.keyframeInterpolate(a.value, b.value, t: smoothstep(raw))
+        case .overshoot:
+            let s = 1.70158, p = raw - 1
+            let t = 1 + (s + 1) * p * p * p + s * p * p
+            return Value.keyframeInterpolate(a.value, b.value, t: t)
+        case .bounce:
+            let p = 0.3
+            let t = pow(2, -10 * raw) * sin((raw - p / 4) * (2 * .pi) / p) + 1
+            return Value.keyframeInterpolate(a.value, b.value, t: t)
+        case .spring:
+            let t = 1 - exp(-6 * raw) * cos(12 * raw)
+            return Value.keyframeInterpolate(a.value, b.value, t: t)
+        case .bezier:
+            let t = (a.outHandle != nil || b.inHandle != nil)
+                ? cubicBezierSolver(raw, c1: a.outHandle ?? .zero, c2: b.inHandle ?? .zero)
+                : smoothstep(raw)
+            return Value.keyframeInterpolate(a.value, b.value, t: t)
         }
+    }
+
+    private func cubicBezierSolver(_ t: Double, c1: CGPoint, c2: CGPoint) -> Double {
+        let u = 1 - t
+        return 3 * u * u * t * c1.y + 3 * u * t * t * (1.0 + c2.y) + t * t * t
     }
 }
