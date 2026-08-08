@@ -159,6 +159,7 @@ struct Clip: Codable, Sendable, Equatable, Identifiable {
     var motionBlur: MotionBlurSpec?
     var vectorMasks: [VectorMask]?
     var rotoscoping: RotoscopingSpec?
+    var particleSystem: ParticleSpec?
 
     // Text clips only.
     var textContent: String?

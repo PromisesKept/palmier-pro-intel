@@ -66,6 +66,7 @@ enum ToolName: String, CaseIterable, Sendable {
     case applyMotionBlur = "apply_motion_blur"
     case addMask = "add_mask"
     case applyRotoscoping = "apply_rotoscoping"
+    case addParticleSystem = "add_particle_system"
 
     // Color & effects
     case applyColor = "apply_color"
@@ -1083,6 +1084,20 @@ enum ToolDefinitions {
                     "erosionDilation": ["type": "number", "description": "Edge erosion (-) or expansion (+) in pixels."],
                     "isInverted": ["type": "boolean", "description": "Invert selection (e.g. background removal vs subject extraction)."],
                     "trackedMotionId": ["type": "string", "description": "Linked motion tracking ID."],
+                ],
+                required: ["clipId"]
+            )
+        ),
+        AgentTool(
+            name: .addParticleSystem,
+            description: "Add a 2D Particle Motion Graphics System (Dust, Smoke, Sparks, Confetti, Snow, Rain, Fireflies) with physics (velocity, gravity, turbulence, wind, attraction) and lifetime ramps. Pass `clipId`, `preset` ('dust', 'smoke', 'sparks', 'confetti', 'snow', 'rain', 'fireflies'), `birthRate`, `lifetime`, `velocity`.",
+            inputSchema: objectSchema(
+                properties: [
+                    "clipId": ["type": "string", "description": "Target clip ID."],
+                    "preset": ["type": "string", "enum": ["dust", "smoke", "sparks", "confetti", "snow", "rain", "fireflies"], "description": "Particle preset."],
+                    "birthRate": ["type": "number", "description": "Particles per second."],
+                    "lifetime": ["type": "number", "description": "Particle lifetime in seconds."],
+                    "velocity": ["type": "number", "description": "Initial velocity in px/sec."],
                 ],
                 required: ["clipId"]
             )
