@@ -470,10 +470,10 @@ enum ClipRenderer {
                     switch a.interpolationOut {
                     case .linear:
                         context.addLine(to: CGPoint(x: bX, y: bY))
-                    case .hold:
+                    case .hold, .step:
                         context.addLine(to: CGPoint(x: bX, y: aY))
                         context.addLine(to: CGPoint(x: bX, y: bY))
-                    case .smooth:
+                    case .smooth, .overshoot, .bounce, .spring, .bezier:
                         let steps = 12
                         for s in 1...steps {
                             let t = Double(s) / Double(steps)
@@ -697,9 +697,9 @@ enum ClipRenderer {
     /// Sample points along a fade ramp from `start` to `end` according to interpolation.
     private static func fadeCurvePoints(from start: CGPoint, to end: CGPoint, interpolation: Interpolation) -> [CGPoint] {
         switch interpolation {
-        case .linear, .hold:
+        case .linear, .hold, .step:
             return [end]
-        case .smooth:
+        case .smooth, .overshoot, .bounce, .spring, .bezier:
             let steps = 12
             var out: [CGPoint] = []
             out.reserveCapacity(steps)

@@ -166,7 +166,7 @@ extension TextStyle {
 
 extension TextStyle {
     /// Missing-key-tolerant decode — older files pick up defaults for fields added later.
-    init(from decoder: Decoder) throws {
+    public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let defaults = TextStyle()
         let fontName = (try? c.decode(String.self, forKey: .fontName)) ?? defaults.fontName

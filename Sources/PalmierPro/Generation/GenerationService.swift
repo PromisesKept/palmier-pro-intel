@@ -493,7 +493,7 @@ final class GenerationService {
             case .audio: return "audio/mpeg"
             case .text: return "application/octet-stream"
             case .lottie: return "application/json"
-            case .sequence, .shape: return "video/mp4"
+            case .sequence, .shape, .nullObject: return "video/mp4"
             }
         }
     }

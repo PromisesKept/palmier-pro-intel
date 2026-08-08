@@ -7,6 +7,8 @@ extension ClipType {
         case .image: L10n.string("Image")
         case .text: L10n.string("Text")
         case .lottie: "Lottie"
+        case .shape: "Shape"
+        case .nullObject: "Null"
         }
     }
 }

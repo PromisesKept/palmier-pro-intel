@@ -116,7 +116,7 @@ struct AudioModelConfig: Identifiable, Sendable {
         switch type {
         case .audio: inputs.contains(.audio)
         case .video: inputs.contains(.video)
-        case .image, .text, .lottie, .sequence, .shape: false
+        case .image, .text, .lottie, .sequence, .shape, .nullObject: false
         }
     }
 

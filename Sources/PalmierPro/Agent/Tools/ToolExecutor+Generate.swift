@@ -43,8 +43,8 @@ extension ToolExecutor {
             }
         }
         switch type {
-        case .sequence:
-            throw ToolError("Cannot generate a sequence. Sequences are timelines.")
+        case .sequence, .shape, .nullObject:
+            throw ToolError("Cannot generate this clip type.")
         case .video:
             if let mediaRef = args.string("enhanceDraftMediaRef") {
                 let draft = try asset(mediaRef, editor: editor, label: "Draft")

@@ -58,6 +58,9 @@ enum ToolName: String, CaseIterable, Sendable {
     case setMotionPath = "set_motion_path"
     case addShape = "add_shape"
     case animateShape = "animate_shape"
+    case setParent = "set_parent"
+    case addNullObject = "add_null_object"
+    case solveIK = "solve_ik"
 
     // Color & effects
     case applyColor = "apply_color"
@@ -978,6 +981,37 @@ enum ToolDefinitions {
                     "repeaterCount": ["type": "integer", "description": "Number of copies for repeater (default 3)."],
                 ],
                 required: ["clipId"]
+            )
+        ),
+        AgentTool(
+            name: .setParent,
+            description: "Set multi-level Parent -> Child linking hierarchy for transformation inheritance (Position, Scale, Rotation). Pass `childClipId` and `parentClipId` (or null to unparent).",
+            inputSchema: objectSchema(
+                properties: [
+                    "childClipId": ["type": "string", "description": "Child clip ID."],
+                    "parentClipId": ["type": "string", "description": "Parent clip ID (or null to unparent)."],
+                ],
+                required: ["childClipId"]
+            )
+        ),
+        AgentTool(
+            name: .addNullObject,
+            description: "Create an invisible Null Object layer on the timeline to serve as a group animation parent.",
+            inputSchema: objectSchema(properties: [:])
+        ),
+        AgentTool(
+            name: .solveIK,
+            description: "Solve 2-bone Inverse Kinematics for connected object/limb animation chains. Pass `bone1ClipId`, `bone2ClipId`, `targetX`, `targetY`, `length1`, `length2`.",
+            inputSchema: objectSchema(
+                properties: [
+                    "bone1ClipId": ["type": "string", "description": "Bone 1 clip ID."],
+                    "bone2ClipId": ["type": "string", "description": "Bone 2 clip ID."],
+                    "targetX": ["type": "number", "description": "IK target X position."],
+                    "targetY": ["type": "number", "description": "IK target Y position."],
+                    "length1": ["type": "number", "description": "Bone 1 length."],
+                    "length2": ["type": "number", "description": "Bone 2 length."],
+                ],
+                required: ["bone1ClipId", "bone2ClipId", "targetX", "targetY"]
             )
         ),
         AgentTool(

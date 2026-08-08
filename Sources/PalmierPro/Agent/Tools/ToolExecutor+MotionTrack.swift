@@ -25,7 +25,7 @@ extension ToolExecutor {
         }
         let sourceClip = editor.timeline.tracks[loc.trackIndex].clips[loc.clipIndex]
 
-        guard let asset = editor.mediaLibrary.asset(for: sourceClip.mediaRef),
+        guard let asset = editor.asset(for: sourceClip.mediaRef),
               let assetURL = asset.url else {
             throw ToolError("track_motion: Media asset for source clip not found.")
         }

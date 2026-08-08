@@ -669,7 +669,7 @@ extension EditorViewModel {
             mediaVisualCache.generateWaveform(for: asset)
         case .image:
             mediaVisualCache.generateImageThumbnail(for: asset)
-        case .text, .lottie, .sequence, .shape:
+        case .text, .lottie, .sequence, .shape, .nullObject:
             break
         }
     }
