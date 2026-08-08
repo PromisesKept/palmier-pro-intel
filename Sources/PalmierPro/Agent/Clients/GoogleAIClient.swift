@@ -67,7 +67,7 @@ struct GoogleAIClient: AgentClient {
         guard !apiKey.isEmpty else { throw AgentServiceError.upstream("Missing Google AI API key") }
 
         let reqBody = OpenAIRequestBody.build(
-            model: AgentModel.gpt4o,
+            model: AgentModel.terra,
             reasoningEffort: .medium,
             system: system,
             tools: tools,

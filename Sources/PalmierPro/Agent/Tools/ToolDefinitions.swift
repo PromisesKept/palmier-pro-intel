@@ -55,6 +55,7 @@ enum ToolName: String, CaseIterable, Sendable {
     case updateText = "update_text"
     case addCaptions = "add_captions"
     case trackMotion = "track_motion"
+    case setMotionPath = "set_motion_path"
 
     // Color & effects
     case applyColor = "apply_color"
@@ -920,6 +921,33 @@ enum ToolDefinitions {
                     "boxHeight": ["type": "number", "description": "Initial bounding box height (0...1, default 0.2)."],
                 ],
                 required: ["sourceClipId"]
+            )
+        ),
+        AgentTool(
+            name: .setMotionPath,
+            description: "Animate any clip (text, sticker, graphic, video) along a custom Bezier Path with Auto-Orient (rotation aligned to path direction), Tangent Control Handles, and Loop / Ping-Pong repetition modes. Pass `clipId`, array of Bezier control points `points` ([{x, y, inX, inY, outX, outY}]), `autoOrient` (boolean, default true), and `loopMode` ('once', 'loop', 'pingPong').",
+            inputSchema: objectSchema(
+                properties: [
+                    "clipId": ["type": "string", "description": "Target clip ID."],
+                    "autoOrient": ["type": "boolean", "description": "Auto-orient rotation to path tangent angle (default: true)."],
+                    "loopMode": ["type": "string", "enum": ["once", "loop", "pingPong"], "description": "Loop mode ('once', 'loop', 'pingPong')."],
+                    "points": [
+                        "type": "array",
+                        "description": "Array of Bezier control points.",
+                        "items": objectSchema(
+                            properties: [
+                                "x": ["type": "number", "description": "Anchor X."],
+                                "y": ["type": "number", "description": "Anchor Y."],
+                                "inX": ["type": "number", "description": "In handle delta X."],
+                                "inY": ["type": "number", "description": "In handle delta Y."],
+                                "outX": ["type": "number", "description": "Out handle delta X."],
+                                "outY": ["type": "number", "description": "Out handle delta Y."],
+                            ],
+                            required: ["x", "y"]
+                        )
+                    ]
+                ],
+                required: ["clipId", "points"]
             )
         ),
         AgentTool(
