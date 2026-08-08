@@ -100,7 +100,7 @@ enum AnthropicRequestBody {
         tools: [AgentToolSchema],
         messages: [AgentRequestMessage]
     ) -> [String: Any] {
-        precondition(model.provider == .anthropic)
+        precondition(model.provider == .anthropic || model.provider == .glm)
         precondition(model.supportedReasoningEfforts.contains(reasoningEffort))
         var toolBlocks: [[String: Any]] = tools.map {
             ["name": $0.name, "description": $0.description, "input_schema": $0.inputSchema]
