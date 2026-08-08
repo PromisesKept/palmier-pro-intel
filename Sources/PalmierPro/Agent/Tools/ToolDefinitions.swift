@@ -64,6 +64,7 @@ enum ToolName: String, CaseIterable, Sendable {
     case setExpression = "set_expression"
     case addExpressionControl = "add_expression_control"
     case applyMotionBlur = "apply_motion_blur"
+    case addMask = "add_mask"
 
     // Color & effects
     case applyColor = "apply_color"
@@ -1052,6 +1053,20 @@ enum ToolDefinitions {
                     "shutterAngle": ["type": "number", "description": "Shutter angle in degrees (0...720, default 180°)."],
                     "shutterPhase": ["type": "number", "description": "Shutter phase offset in degrees (default -90°)."],
                     "isAdaptive": ["type": "boolean", "description": "Enable adaptive sampling based on velocity."],
+                ],
+                required: ["clipId"]
+            )
+        ),
+        AgentTool(
+            name: .addMask,
+            description: "Add an animatable Vector Bézier Mask to a clip with Mask Feather, Mask Expansion, Inverted flag, and Boolean Blend Modes ('add', 'subtract', 'intersect'). Pass `clipId`, `blendMode`, `feather` (px), `expansion` (px), `isInverted`.",
+            inputSchema: objectSchema(
+                properties: [
+                    "clipId": ["type": "string", "description": "Target clip ID."],
+                    "blendMode": ["type": "string", "enum": ["add", "subtract", "intersect"], "description": "Mask blend mode."],
+                    "feather": ["type": "number", "description": "Feather blur radius in pixels."],
+                    "expansion": ["type": "number", "description": "Expansion/contraction in pixels."],
+                    "isInverted": ["type": "boolean", "description": "Invert mask selection."],
                 ],
                 required: ["clipId"]
             )

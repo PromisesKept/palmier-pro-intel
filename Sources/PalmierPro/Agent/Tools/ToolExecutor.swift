@@ -325,6 +325,7 @@ final class ToolExecutor {
         case .setExpression:         return .success(try await setExpression(editor, args))
         case .addExpressionControl:  return .success(try await addExpressionControl(editor, args))
         case .applyMotionBlur:       return .success(try await applyMotionBlur(editor, args))
+        case .addMask:               return .success(try await addMask(editor, args))
         case .exportProject: return try await exportProject(editor, args)
         case .manageExports: return try manageExports(editor, args)
         case .generateVideo: return try generate(editor, args, type: .video)
