@@ -111,13 +111,14 @@ private func toolUseLines(id: String, name: String) -> [String] {
     ]
 }
 
-private func collectEvents(apiKey: String, modelName: String = "glm-5.2") async throws -> [AnthropicStreamEvent] {
+private func collectEvents(apiKey: String, modelName: String = "glm-5.2") async throws -> [AgentStreamEvent] {
     let config = URLSessionConfiguration.ephemeral
     config.protocolClasses = [_ClosureProtocol.self]
     let session = URLSession(configuration: config)
     let client = GLMClient(apiKey: apiKey, modelName: modelName, session: session)
-    var events: [AnthropicStreamEvent] = []
-    for try await event in client.stream(system: "", tools: [], messages: []) {
+    var events: [AgentStreamEvent] = []
+    let context = AgentRequestContext(projectID: "test")
+    for try await event in client.stream(system: "", tools: [], messages: [], context: context) {
         events.append(event)
     }
     return events
@@ -173,13 +174,13 @@ struct GLMClientTests {
         _ClosureProtocol.currentHandler = { _ in
             (makeHTTPResponse(status: 401), Data(#"{"error":{"message":"Unauthorized"}}"#.utf8))
         }
-        var caught: AnthropicClientError?
+        var caught: AgentServiceError?
         do { _ = try await collectEvents(apiKey: "bad") }
-        catch let e as AnthropicClientError { caught = e }
-        guard case .httpError(let status, _) = caught else {
-            Issue.record("expected httpError(401)"); return
+        catch let e as AgentServiceError { caught = e }
+        guard case .upstream(let msg) = caught else {
+            Issue.record("expected upstream error"); return
         }
-        #expect(status == 401)
+        #expect(msg.contains("401"))
     }
 
     @Test func http429ThrowsWithBody() async throws {
@@ -187,27 +188,27 @@ struct GLMClientTests {
         _ClosureProtocol.currentHandler = { _ in
             (makeHTTPResponse(status: 429), Data(errBody.utf8))
         }
-        var caught: AnthropicClientError?
+        var caught: AgentServiceError?
         do { _ = try await collectEvents(apiKey: "key") }
-        catch let e as AnthropicClientError { caught = e }
-        guard case .httpError(let status, let body) = caught else {
-            Issue.record("expected httpError(429)"); return
+        catch let e as AgentServiceError { caught = e }
+        guard case .upstream(let msg) = caught else {
+            Issue.record("expected upstream error"); return
         }
-        #expect(status == 429)
-        #expect(body.contains("1113"))
+        #expect(msg.contains("429"))
+        #expect(msg.contains("1113"))
     }
 
     @Test func http500ThrowsWithStatus() async throws {
         _ClosureProtocol.currentHandler = { _ in
             (makeHTTPResponse(status: 500), Data("Internal Server Error".utf8))
         }
-        var caught: AnthropicClientError?
+        var caught: AgentServiceError?
         do { _ = try await collectEvents(apiKey: "key") }
-        catch let e as AnthropicClientError { caught = e }
-        guard case .httpError(let status, _) = caught else {
-            Issue.record("expected httpError(500)"); return
+        catch let e as AgentServiceError { caught = e }
+        guard case .upstream(let msg) = caught else {
+            Issue.record("expected upstream error"); return
         }
-        #expect(status == 500)
+        #expect(msg.contains("500"))
     }
 
     // MARK: SSE parsing

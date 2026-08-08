@@ -80,7 +80,7 @@ import Testing
         let bakedClip = AudioAnalysisEngine.bake(
             targetClip: targetClip,
             sourceClip: sourceClip,
-            mediaAsset: nil,
+            mediaURL: nil,
             spec: spec,
             fps: 30
         )
@@ -126,7 +126,7 @@ import Testing
         let bakedOpacity = AudioAnalysisEngine.bake(
             targetClip: targetClip,
             sourceClip: sourceClip,
-            mediaAsset: nil,
+            mediaURL: nil,
             spec: opacitySpec,
             fps: 30
         )
@@ -152,7 +152,7 @@ import Testing
         let bakedRotation = AudioAnalysisEngine.bake(
             targetClip: targetClip,
             sourceClip: sourceClip,
-            mediaAsset: nil,
+            mediaURL: nil,
             spec: rotationSpec,
             fps: 30
         )

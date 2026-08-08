@@ -231,6 +231,22 @@ struct AgentRequestContext: Equatable, Sendable {
     let outputMessageID: UUID
     let projectID: String?
 
+    init(
+        conversationID: UUID = UUID(),
+        traceID: UUID = UUID(),
+        spanID: UUID = UUID(),
+        inputMessageID: UUID = UUID(),
+        outputMessageID: UUID = UUID(),
+        projectID: String? = nil
+    ) {
+        self.conversationID = conversationID
+        self.traceID = traceID
+        self.spanID = spanID
+        self.inputMessageID = inputMessageID
+        self.outputMessageID = outputMessageID
+        self.projectID = projectID
+    }
+
     func apply(to request: inout URLRequest, telemetryEnabled: Bool) {
         request.setValue(conversationID.uuidString.lowercased(), forHTTPHeaderField: "X-Palmier-Conversation-Id")
         request.setValue(traceID.uuidString.lowercased(), forHTTPHeaderField: "X-Palmier-Trace-Id")

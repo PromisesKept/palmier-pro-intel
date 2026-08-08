@@ -10,7 +10,7 @@ struct GLMNetworkDiagnosticTests {
     }
 
     private var dummyContext: AgentRequestContext {
-        AgentRequestContext(sessionID: "diagnostic", origin: .init(source: "test", sessionID: "diagnostic"))
+        AgentRequestContext(projectID: "diagnostic")
     }
 
     // MARK: - Diagnostic Test 1: Simple Prompt
@@ -31,7 +31,7 @@ struct GLMNetworkDiagnosticTests {
             let stream = client.stream(
                 system: "You are a helpful assistant.",
                 tools: [],
-                messages: [AgentRequestMessage(role: .user, content: [.text("hello")])],
+                messages: [AgentRequestMessage(role: .user, content: [.content(.text("hello"))])],
                 context: dummyContext
             )
             for try await event in stream {
@@ -64,7 +64,7 @@ struct GLMNetworkDiagnosticTests {
             let stream = client.stream(
                 system: fullSystem,
                 tools: [],
-                messages: [AgentRequestMessage(role: .user, content: [.text("hi")])],
+                messages: [AgentRequestMessage(role: .user, content: [.content(.text("hi"))])],
                 context: dummyContext
             )
             for try await event in stream {
@@ -96,7 +96,7 @@ struct GLMNetworkDiagnosticTests {
             let stream = client.stream(
                 system: "You are a video editing assistant.",
                 tools: tools,
-                messages: [AgentRequestMessage(role: .user, content: [.text("hello")])],
+                messages: [AgentRequestMessage(role: .user, content: [.content(.text("hello"))])],
                 context: dummyContext
             )
             for try await event in stream {
@@ -129,7 +129,7 @@ struct GLMNetworkDiagnosticTests {
             let stream = client.stream(
                 system: fullSystem,
                 tools: tools,
-                messages: [AgentRequestMessage(role: .user, content: [.text("hello")])],
+                messages: [AgentRequestMessage(role: .user, content: [.content(.text("hello"))])],
                 context: dummyContext
             )
             for try await event in stream {
