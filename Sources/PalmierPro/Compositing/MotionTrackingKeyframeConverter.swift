@@ -27,8 +27,8 @@ enum MotionTrackingKeyframeConverter {
             }
 
             if trackingData.attachScale, initialSize.width > 0, initialSize.height > 0 {
-                let scaleX = clip.transform.scaleX * (pt.size.width / initialSize.width)
-                let scaleY = clip.transform.scaleY * (pt.size.height / initialSize.height)
+                let scaleX = clip.transform.width * (pt.size.width / initialSize.width)
+                let scaleY = clip.transform.height * (pt.size.height / initialSize.height)
                 let scale = AnimPair(a: scaleX, b: scaleY)
                 scaleKeyframes.append(Keyframe(frame: offsetFrame, value: scale))
             }

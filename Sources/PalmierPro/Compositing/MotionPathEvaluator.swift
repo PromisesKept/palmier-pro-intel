@@ -69,7 +69,7 @@ public enum MotionPathEvaluator {
     }
 
     /// Converts MotionPath into keyframes for clip position and rotation
-    public static func bakeToKeyframes(
+    static func bakeToKeyframes(
         path: MotionPath,
         clip: inout Clip,
         fps: Double = 30.0

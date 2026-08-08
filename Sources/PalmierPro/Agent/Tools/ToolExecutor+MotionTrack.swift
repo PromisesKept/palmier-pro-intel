@@ -25,10 +25,10 @@ extension ToolExecutor {
         }
         let sourceClip = editor.timeline.tracks[loc.trackIndex].clips[loc.clipIndex]
 
-        guard let asset = editor.mediaAssets.first(where: { $0.id == sourceClip.mediaRef || $0.name == sourceClip.mediaRef }),
-              let assetURL = asset.url else {
+        guard let asset = editor.mediaAssets.first(where: { $0.id == sourceClip.mediaRef || $0.name == sourceClip.mediaRef }) else {
             throw ToolError("track_motion: Media asset for source clip not found.")
         }
+        let assetURL = asset.url
 
         let trackingData = try await MotionTrackerEngine.trackObject(
             assetURL: assetURL,
