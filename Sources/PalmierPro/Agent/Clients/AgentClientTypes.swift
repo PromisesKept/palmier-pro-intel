@@ -308,13 +308,25 @@ enum AgentHTTP {
     ) async throws -> URLSession.AsyncBytes {
         var request = request
         request.timeoutInterval = streamIdleTimeout
-        let (bytes, response) = try await URLSession.shared.bytes(for: request)
-        guard let response = response as? HTTPURLResponse, response.statusCode >= 400 else {
-            return bytes
+        var attempts = 0
+        while true {
+            do {
+                let (bytes, response) = try await URLSession.shared.bytes(for: request)
+                guard let response = response as? HTTPURLResponse, response.statusCode >= 400 else {
+                    return bytes
+                }
+                var body = ""
+                for try await line in bytes.lines { body += line + "\n" }
+                throw makeError(response.statusCode, body)
+            } catch let urlErr as URLError where !Task.isCancelled && (urlErr.code == .networkConnectionLost || urlErr.code == .notConnectedToInternet || urlErr.code == .timedOut || urlErr.code == .cannotConnectToHost) && attempts < 3 {
+                attempts += 1
+                try Task.checkCancellation()
+                try? await Task.sleep(nanoseconds: UInt64(attempts) * 300_000_000)
+                continue
+            } catch {
+                throw error
+            }
         }
-        var body = ""
-        for try await line in bytes.lines { body += line + "\n" }
-        throw makeError(response.statusCode, body)
     }
 }
 

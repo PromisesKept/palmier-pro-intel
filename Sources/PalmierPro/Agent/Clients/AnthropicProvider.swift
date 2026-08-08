@@ -105,33 +105,39 @@ enum AnthropicRequestBody {
         var toolBlocks: [[String: Any]] = tools.map {
             ["name": $0.name, "description": $0.description, "input_schema": $0.inputSchema]
         }
-        // Prompt-cache boundary covers system + tools.
-        if var last = toolBlocks.popLast() {
-            last["cache_control"] = ["type": "ephemeral"]
-            toolBlocks.append(last)
+        if model.provider == .anthropic {
+            if var last = toolBlocks.popLast() {
+                last["cache_control"] = ["type": "ephemeral"]
+                toolBlocks.append(last)
+            }
         }
-        // Prompt-cache the conversation prefix
         var messageBlocks: [[String: Any]] = messages.compactMap { message in
             let content = message.content.compactMap(contentJSON)
             return content.isEmpty ? nil : ["role": message.role.rawValue, "content": content]
         }
-        if var lastMsg = messageBlocks.popLast(),
-           var content = lastMsg["content"] as? [[String: Any]],
-           var lastBlock = content.popLast() {
-            lastBlock["cache_control"] = ["type": "ephemeral"]
-            content.append(lastBlock)
-            lastMsg["content"] = content
-            messageBlocks.append(lastMsg)
+        if model.provider == .anthropic {
+            if var lastMsg = messageBlocks.popLast(),
+               var content = lastMsg["content"] as? [[String: Any]],
+               var lastBlock = content.popLast() {
+                lastBlock["cache_control"] = ["type": "ephemeral"]
+                content.append(lastBlock)
+                lastMsg["content"] = content
+                messageBlocks.append(lastMsg)
+            }
         }
         var body: [String: Any] = [
             "model": model.rawValue,
             "max_tokens": model.maxOutputTokens,
             "stream": true,
-            "system": [["type": "text", "text": system, "cache_control": ["type": "ephemeral"]]],
             "messages": messageBlocks,
-            "output_config": ["effort": reasoningEffort.rawValue],
-            "thinking": ["type": "adaptive", "display": "summarized"],
         ]
+        if model.provider == .anthropic {
+            body["system"] = [["type": "text", "text": system, "cache_control": ["type": "ephemeral"]]]
+            body["output_config"] = ["effort": reasoningEffort.rawValue]
+            body["thinking"] = ["type": "adaptive", "display": "summarized"]
+        } else {
+            body["system"] = system
+        }
         if !toolBlocks.isEmpty { body["tools"] = toolBlocks }
         return body
     }
