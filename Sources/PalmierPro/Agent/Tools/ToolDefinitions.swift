@@ -58,6 +58,7 @@ enum ToolName: String, CaseIterable, Sendable {
     case setMotionPath = "set_motion_path"
     case addShape = "add_shape"
     case animateShape = "animate_shape"
+    case addShapeModifier = "add_shape_modifier"
     case setParent = "set_parent"
     case addNullObject = "add_null_object"
     case solveIK = "solve_ik"
@@ -994,6 +995,20 @@ enum ToolDefinitions {
             )
         ),
         AgentTool(
+            name: .addShapeModifier,
+            description: "Add a non-destructive shape modifier to the stack of a Shape Layer. Supported types: wigglePaths, roughenPaths, offsetPaths, twist, puckerBloat, zigZag, roundCorners, mergePaths, trimPaths, taper.",
+            inputSchema: objectSchema(
+                properties: [
+                    "clip_id": ["type": "string", "description": "Target shape clip ID."],
+                    "modifier_type": ["type": "string", "enum": ["wigglePaths", "roughenPaths", "offsetPaths", "twist", "puckerBloat", "zigZag", "roundCorners", "mergePaths", "trimPaths", "taper"], "description": "Type of modifier to add."],
+                    "params": ["type": "object", "description": "Parameters for the modifier as string/number pairs. e.g. {frequency: 4, amplitude: 10}"],
+                    "enabled": ["type": "boolean", "description": "Whether modifier is active (default true)."],
+                    "index": ["type": "integer", "description": "Insert at position (default append)."]
+                ],
+                required: ["clip_id", "modifier_type"]
+            )
+        ),
+        AgentTool(
             name: .setParent,
             description: "Set multi-level Parent -> Child linking hierarchy for transformation inheritance (Position, Scale, Rotation). Pass `childClipId` and `parentClipId` (or null to unparent).",
             inputSchema: objectSchema(
@@ -1134,15 +1149,30 @@ enum ToolDefinitions {
         ),
         AgentTool(
             name: .setTextAnimation,
-            description: "Apply Advanced Kinetic Typography & Character Animator (Character Offset, Letter/Line Spacing, Text-on-Path / Text-on-Mask, Character Warp, Per-character Randomization). Pass `clipId`, `preset` ('characterAnimator', 'characterWarp', 'textPathCurve', 'characterRandomizer'), `letterSpacing`, `lineSpacing`, `perCharacterRandom`, `pathId`.",
+            description: "Apply Advanced Kinetic Typography & Character Animator (Character Offset, Letter/Line Spacing, Text-on-Path / Text-on-Mask, Character Warp, Per-character Randomization, etc). Pass `clipId`, `preset` ('characterAnimator', 'characterWarp', 'textPathCurve', 'characterRandomizer', 'textWarp', 'baselineWave', 'variableFontPulse', 'perspectiveReveal', 'kinetic3D'), `letterSpacing`, `lineSpacing`, `perCharacterRandom`, `pathId`.\nWarp: `warp_style` (e.g. 'arc', 'wave', 'bulge'), `warp_bend`, `warp_h_distort`, `warp_v_distort`.\nPer-letter 3D: `letter_rotation_x`, `letter_rotation_y`, `letter_perspective`.\nBaseline: `baseline_shift`, `baseline_wave`.\nVariable font: `variable_font_weight`, `variable_font_width`, `variable_font_weight_end`.\nLayout: `is_rtl`, `text_box_width`, `text_box_height`.",
             inputSchema: objectSchema(
                 properties: [
                     "clipId": ["type": "string", "description": "Target text clip ID."],
-                    "preset": ["type": "string", "enum": ["characterAnimator", "characterWarp", "textPathCurve", "characterRandomizer"], "description": "Character animator preset."],
+                    "preset": ["type": "string", "enum": ["characterAnimator", "characterWarp", "textPathCurve", "characterRandomizer", "textWarp", "baselineWave", "variableFontPulse", "perspectiveReveal", "kinetic3D"], "description": "Character animator preset."],
                     "letterSpacing": ["type": "number", "description": "Letter spacing adjustment."],
                     "lineSpacing": ["type": "number", "description": "Line spacing adjustment."],
                     "perCharacterRandom": ["type": "boolean", "description": "Per-character randomization / jitter."],
                     "pathId": ["type": "string", "description": "Motion path or vector mask ID for Text-on-Path."],
+                    "warp_style": ["type": "string", "description": "Warp style (none, arc, bulge, wave, etc)."],
+                    "warp_bend": ["type": "number", "description": "Warp bend amount -100 to 100."],
+                    "warp_h_distort": ["type": "number", "description": "Horizontal distort -100 to 100."],
+                    "warp_v_distort": ["type": "number", "description": "Vertical distort -100 to 100."],
+                    "letter_rotation_x": ["type": "number", "description": "Per-letter X rotation."],
+                    "letter_rotation_y": ["type": "number", "description": "Per-letter Y rotation."],
+                    "letter_perspective": ["type": "number", "description": "Per-letter perspective."],
+                    "baseline_shift": ["type": "number", "description": "Baseline shift."],
+                    "baseline_wave": ["type": "number", "description": "Baseline wave amplitude."],
+                    "variable_font_weight": ["type": "number", "description": "Variable font weight."],
+                    "variable_font_weight_end": ["type": "number", "description": "Variable font weight end animation."],
+                    "variable_font_width": ["type": "number", "description": "Variable font width."],
+                    "is_rtl": ["type": "boolean", "description": "Right-to-left layout flag."],
+                    "text_box_width": ["type": "number", "description": "Explicit wrap width."],
+                    "text_box_height": ["type": "number", "description": "Explicit text box height."],
                 ],
                 required: ["clipId"]
             )

@@ -198,6 +198,7 @@ struct Clip: Codable, Sendable, Equatable, Identifiable {
     var rotationZTrack: KeyframeTrack<Double>?
 
     var effects: [Effect]?
+    var deformers: [DeformerSpec]?
 
     /// How this clip composites over the tracks below it. nil = normal (source-over).
     var blendMode: BlendMode?
@@ -215,7 +216,7 @@ struct Clip: Codable, Sendable, Equatable, Identifiable {
         case textFillMode
         case opacityTrack, positionTrack, scaleTrack, rotationTrack, cropTrack, volumeTrack
         case is3DLayer, positionZ, rotationX, rotationY, positionZTrack, rotationXTrack, rotationYTrack, rotationZTrack
-        case effects, blendMode
+        case effects, deformers, blendMode
         case isAdjustmentLayer, isHoldout, trackMatteId, trackMatteMode
     }
 

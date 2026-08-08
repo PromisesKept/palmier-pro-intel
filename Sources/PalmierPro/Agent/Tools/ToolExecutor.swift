@@ -320,6 +320,7 @@ final class ToolExecutor {
         case .setMotionPath:        return .ok(try await setMotionPath(editor, args))
         case .addShape:             return .ok(try await addShape(editor, args))
         case .animateShape:         return .ok(try await animateShape(editor, args))
+        case .addShapeModifier:     return .ok(try await addShapeModifier(editor, args))
         case .setParent:            return .ok(try await setParent(editor, args))
         case .addNullObject:        return .ok(try await addNullObject(editor, args))
         case .solveIK:              return .ok(try await solveIK(editor, args))

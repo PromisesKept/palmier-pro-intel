@@ -1,23 +1,35 @@
 import Foundation
 
-enum Interpolation: String, Codable, CaseIterable, Sendable {
+public enum Interpolation: String, Codable, CaseIterable, Sendable {
     case linear, hold, smooth, step, overshoot, bounce, spring, bezier
 }
 
-struct Keyframe<Value: Codable & Sendable & Equatable>: Codable, Sendable, Equatable {
-    var frame: Int
-    var value: Value
-    var interpolationOut: Interpolation = .smooth
-    var inHandle: CGPoint? = nil
-    var outHandle: CGPoint? = nil
+public struct Keyframe<Value: Codable & Sendable & Equatable>: Codable, Sendable, Equatable {
+    public var frame: Int
+    public var value: Value
+    public var interpolationOut: Interpolation
+    public var inHandle: CGPoint?
+    public var outHandle: CGPoint?
+
+    public init(frame: Int, value: Value, interpolationOut: Interpolation = .smooth, inHandle: CGPoint? = nil, outHandle: CGPoint? = nil) {
+        self.frame = frame
+        self.value = value
+        self.interpolationOut = interpolationOut
+        self.inHandle = inHandle
+        self.outHandle = outHandle
+    }
 }
 
-struct KeyframeTrack<Value: Codable & Sendable & Equatable>: Codable, Sendable, Equatable {
-    var keyframes: [Keyframe<Value>] = []
+public struct KeyframeTrack<Value: Codable & Sendable & Equatable>: Codable, Sendable, Equatable {
+    public var keyframes: [Keyframe<Value>] = []
 
-    var isActive: Bool { !keyframes.isEmpty }
+    public init(keyframes: [Keyframe<Value>] = []) {
+        self.keyframes = keyframes
+    }
 
-    mutating func upsert(_ kf: Keyframe<Value>) {
+    public var isActive: Bool { !keyframes.isEmpty }
+
+    public mutating func upsert(_ kf: Keyframe<Value>) {
         if let i = keyframes.firstIndex(where: { $0.frame == kf.frame }) {
             keyframes[i] = kf
         } else {
@@ -26,11 +38,11 @@ struct KeyframeTrack<Value: Codable & Sendable & Equatable>: Codable, Sendable, 
         }
     }
 
-    mutating func remove(at frame: Int) {
+    public mutating func remove(at frame: Int) {
         keyframes.removeAll { $0.frame == frame }
     }
 
-    mutating func move(from oldFrame: Int, to newFrame: Int) {
+    public mutating func move(from oldFrame: Int, to newFrame: Int) {
         guard let i = keyframes.firstIndex(where: { $0.frame == oldFrame }) else { return }
         if newFrame != oldFrame, keyframes.contains(where: { $0.frame == newFrame }) { return }
         var kf = keyframes.remove(at: i)
@@ -67,11 +79,16 @@ extension Double: KeyframeInterpolatable {
 }
 
 /// Two-component keyframe value used for position (x, y) and scale (width, height).
-struct AnimPair: Codable, Sendable, Equatable, KeyframeInterpolatable {
-    var a: Double
-    var b: Double
+public struct AnimPair: Codable, Sendable, Equatable, KeyframeInterpolatable {
+    public var a: Double
+    public var b: Double
+    
+    public init(a: Double, b: Double) {
+        self.a = a
+        self.b = b
+    }
 
-    static func keyframeInterpolate(_ from: AnimPair, _ to: AnimPair, t: Double) -> AnimPair {
+    public static func keyframeInterpolate(_ from: AnimPair, _ to: AnimPair, t: Double) -> AnimPair {
         AnimPair(
             a: Double.keyframeInterpolate(from.a, to.a, t: t),
             b: Double.keyframeInterpolate(from.b, to.b, t: t)

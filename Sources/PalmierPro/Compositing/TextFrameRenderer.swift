@@ -30,29 +30,50 @@ enum TextFrameRenderer {
         let raster = rasterBounds(style: style, boxes: boxes, fontSize: fontSize,
                                   renderSize: renderSize, coversWordMotion: wordMotion)
 
+        var finalImage: CIImage?
         if let anim, anim.isActive {
             switch anim.preset.renderMode {
             case .perWord:
-                return renderPerWord(clip: clip, content: content, style: style, boxes: boxes, raster: raster,
-                                     fontSize: fontSize, anim: anim, frame: frame, renderSize: renderSize)
+                finalImage = renderPerWord(clip: clip, content: content, style: style, boxes: boxes, raster: raster,
+                                           fontSize: fontSize, anim: anim, frame: frame, renderSize: renderSize)
             case .typewriter:
-                return renderTypewriter(clip: clip, content: content, style: style, boxes: boxes, raster: raster,
-                                        fontSize: fontSize, frame: frame, renderSize: renderSize)
+                finalImage = renderTypewriter(clip: clip, content: content, style: style, boxes: boxes, raster: raster,
+                                              fontSize: fontSize, frame: frame, renderSize: renderSize)
             case .entrance, .character:
                 break
             }
         }
 
-        // Static text is frame-independent; entrance animation reuses it under a CI transform.
-        let base = cachedImage(content: content, style: style, boxes: boxes, raster: raster,
-                               renderSize: renderSize) { ctx in
-            let textFrame = drawText(ctx, content: content, style: style, fontSize: fontSize, box: boxes.text)
-            drawOverlines(ctx, frame: textFrame, style: style, fontSize: fontSize)
+        if finalImage == nil {
+            // Static text is frame-independent; entrance animation reuses it under a CI transform.
+            let base = cachedImage(content: content, style: style, boxes: boxes, raster: raster,
+                                   renderSize: renderSize) { ctx in
+                let textFrame = drawText(ctx, content: content, style: style, fontSize: fontSize, box: boxes.text)
+                drawOverlines(ctx, frame: textFrame, style: style, fontSize: fontSize)
+            }
+            if let base {
+                if let anim, anim.isActive {
+                    finalImage = applyEntrance(base, TextAnimator.clipEntry(anim, rel: frame - clip.startFrame),
+                                               box: box, renderSize: renderSize)
+                } else {
+                    finalImage = base
+                }
+            }
         }
-        guard let base else { return nil }
-        guard let anim, anim.isActive else { return base }
-        return applyEntrance(base, TextAnimator.clipEntry(anim, rel: frame - clip.startFrame),
-                             box: box, renderSize: renderSize)
+        
+        guard var output = finalImage else { return nil }
+        
+        if let anim = anim {
+            if let warp = anim.warp, warp.style != .none {
+                output = TextWarpEngine.apply(output, warp: warp, renderSize: renderSize)
+            }
+            if anim.letterRotationX != 0 || anim.letterRotationY != 0 {
+                // Apply a mild CIAffineTransform shear to simulate per-letter 3D perspective
+                let shear = CGAffineTransform(1, CGFloat(anim.letterRotationY / 90.0), CGFloat(anim.letterRotationX / 90.0), 1, 0, 0)
+                output = output.transformed(by: shear)
+            }
+        }
+        return output
     }
 
     // MARK: - Geometry

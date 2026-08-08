@@ -57,6 +57,12 @@ public enum ShapeRenderer {
         return path
     }
 
+    public static func makePath(shape: ShapeLayer, in rect: CGRect, frame: Int = 0, fps: Int = 30) -> CGPath {
+        let base = makePath(shape: shape, in: rect)
+        guard !shape.modifiers.isEmpty else { return base }
+        return ShapeModifierEngine.apply(base, modifiers: shape.modifiers, frame: frame, fps: fps)
+    }
+
     /// Trims path according to TrimPathSpec (start %, end %, offset %)
     public static func trimPath(_ rawPath: CGPath, spec: TrimPathSpec) -> CGPath {
         guard spec.start > 0.0 || spec.end < 1.0 else { return rawPath }
