@@ -2,7 +2,7 @@ import AppKit
 import CoreText
 import SwiftUI
 
-struct TextStyle: Codable, Sendable, Equatable, Hashable {
+public struct TextStyle: Codable, Sendable, Equatable, Hashable {
     static let axisScaleRange = 0.1...10.0
 
     var fontName: String = "Helvetica"
@@ -52,11 +52,18 @@ struct TextStyle: Codable, Sendable, Equatable, Hashable {
         }
     }
 
-    struct RGBA: Codable, Sendable, Equatable, Hashable {
-        var r: Double = 1
-        var g: Double = 1
-        var b: Double = 1
-        var a: Double = 1
+    public struct RGBA: Codable, Sendable, Equatable, Hashable {
+        public var r: Double = 1
+        public var g: Double = 1
+        public var b: Double = 1
+        public var a: Double = 1
+
+        public init(r: Double = 1, g: Double = 1, b: Double = 1, a: Double = 1) {
+            self.r = r
+            self.g = g
+            self.b = b
+            self.a = a
+        }
     }
 
     struct Shadow: Codable, Sendable, Equatable, Hashable {

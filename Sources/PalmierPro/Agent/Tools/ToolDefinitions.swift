@@ -56,6 +56,7 @@ enum ToolName: String, CaseIterable, Sendable {
     case addCaptions = "add_captions"
     case trackMotion = "track_motion"
     case setMotionPath = "set_motion_path"
+    case addShape = "add_shape"
 
     // Color & effects
     case applyColor = "apply_color"
@@ -948,6 +949,21 @@ enum ToolDefinitions {
                     ]
                 ],
                 required: ["clipId", "points"]
+            )
+        ),
+        AgentTool(
+            name: .addShape,
+            description: "Add a vector Shape Layer to the timeline (Rectangle, Ellipse, Polygon, Star, Line, Bezier Shape) with Fill/Stroke, Gradient Fills, Stroke Width, Dash/Gap patterns, Round Corners, and Trim Paths (Start %, End % path reveal animation). Pass `kind` ('rectangle', 'ellipse', 'polygon', 'star', 'line', 'bezier'), `fillType` ('solid', 'linearGradient', 'radialGradient', 'none'), `strokeWidth`, `cornerRadius`, `trimStart`, `trimEnd`.",
+            inputSchema: objectSchema(
+                properties: [
+                    "kind": ["type": "string", "enum": ["rectangle", "ellipse", "polygon", "star", "line", "bezier"], "description": "Shape primitive kind (default: rectangle)."],
+                    "fillType": ["type": "string", "enum": ["solid", "linearGradient", "radialGradient", "none"], "description": "Fill mode."],
+                    "strokeWidth": ["type": "number", "description": "Stroke width in pixels."],
+                    "cornerRadius": ["type": "number", "description": "Corner radius in pixels."],
+                    "pointsCount": ["type": "integer", "description": "Number of points/sides for Star or Polygon (default: 5)."],
+                    "trimStart": ["type": "number", "description": "Trim Path start fraction 0...1."],
+                    "trimEnd": ["type": "number", "description": "Trim Path end fraction 0...1."],
+                ]
             )
         ),
         AgentTool(

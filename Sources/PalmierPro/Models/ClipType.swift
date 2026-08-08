@@ -5,6 +5,7 @@ enum ClipType: String, Codable, Sendable, CaseIterable {
     case text
     case lottie
     case sequence
+    case shape
 
     var sfSymbolName: String {
         switch self {
@@ -14,6 +15,7 @@ enum ClipType: String, Codable, Sendable, CaseIterable {
         case .text: "textformat"
         case .lottie: "sparkles"
         case .sequence: "film.stack"
+        case .shape: "square.on.circle"
         }
     }
 
@@ -25,6 +27,7 @@ enum ClipType: String, Codable, Sendable, CaseIterable {
         case .text: "Text"
         case .lottie: "Lottie"
         case .sequence: "Video"
+        case .shape: "Shape"
         }
     }
 
