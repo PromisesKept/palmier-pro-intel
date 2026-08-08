@@ -57,6 +57,7 @@ enum ToolName: String, CaseIterable, Sendable {
     case trackMotion = "track_motion"
     case setMotionPath = "set_motion_path"
     case addShape = "add_shape"
+    case animateShape = "animate_shape"
 
     // Color & effects
     case applyColor = "apply_color"
@@ -964,6 +965,19 @@ enum ToolDefinitions {
                     "trimStart": ["type": "number", "description": "Trim Path start fraction 0...1."],
                     "trimEnd": ["type": "number", "description": "Trim Path end fraction 0...1."],
                 ]
+            )
+        ),
+        AgentTool(
+            name: .animateShape,
+            description: "Animate a Shape Layer with Path Morphing (shape to shape), Stroke Reveal & Draw-on animation, and Repeaters (Linear, Radial, Grid matrix repeaters). Pass `clipId`, `drawOnDuration` (seconds for animated stroke reveal), `repeaterMode` ('linear', 'radial', 'grid'), and `repeaterCount`.",
+            inputSchema: objectSchema(
+                properties: [
+                    "clipId": ["type": "string", "description": "Target shape clip ID."],
+                    "drawOnDuration": ["type": "number", "description": "Stroke reveal / draw-on duration in seconds."],
+                    "repeaterMode": ["type": "string", "enum": ["linear", "radial", "grid"], "description": "Repeater mode."],
+                    "repeaterCount": ["type": "integer", "description": "Number of copies for repeater (default 3)."],
+                ],
+                required: ["clipId"]
             )
         ),
         AgentTool(

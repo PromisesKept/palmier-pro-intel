@@ -318,6 +318,7 @@ final class ToolExecutor {
         case .trackMotion:   return .success(try await trackMotion(editor, args))
         case .setMotionPath: return .success(try await setMotionPath(editor, args))
         case .addShape:      return .success(try await addShape(editor, args))
+        case .animateShape:  return .success(try await animateShape(editor, args))
         case .exportProject: return try await exportProject(editor, args)
         case .manageExports: return try manageExports(editor, args)
         case .generateVideo: return try generate(editor, args, type: .video)

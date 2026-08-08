@@ -41,6 +41,7 @@ public struct ShapeLayer: Codable, Sendable, Equatable {
     public var gradientColors: [TextStyle.RGBA]
     public var trimPath: TrimPathSpec
     public var bezierPoints: [BezierControlPoint]
+    public var repeater: ShapeRepeater?
 
     public init(
         kind: ShapeKind = .rectangle,
@@ -53,7 +54,8 @@ public struct ShapeLayer: Codable, Sendable, Equatable {
         fillColor: TextStyle.RGBA = TextStyle.RGBA(r: 0.2, g: 0.6, b: 1.0, a: 1),
         gradientColors: [TextStyle.RGBA] = [],
         trimPath: TrimPathSpec = TrimPathSpec(),
-        bezierPoints: [BezierControlPoint] = []
+        bezierPoints: [BezierControlPoint] = [],
+        repeater: ShapeRepeater? = nil
     ) {
         self.kind = kind
         self.pointsCount = pointsCount
@@ -66,5 +68,6 @@ public struct ShapeLayer: Codable, Sendable, Equatable {
         self.gradientColors = gradientColors
         self.trimPath = trimPath
         self.bezierPoints = bezierPoints
+        self.repeater = repeater
     }
 }
