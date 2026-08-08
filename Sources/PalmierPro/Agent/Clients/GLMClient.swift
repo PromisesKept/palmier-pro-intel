@@ -197,7 +197,11 @@ struct GLMClient: AgentClient {
                 Log.agent.notice("GLMClient sending HTTP POST request via URLSession uploadTask (attempt \(attempts + 1))...")
                 let (bytes, response) = try await activeSession.bytes(for: request)
                 guard let httpResp = response as? HTTPURLResponse, httpResp.statusCode < 400 else {
-                    throw AgentServiceError.upstream("GLMClient request failed with status")
+                    var errBody = ""
+                    for try await line in bytes.lines { errBody += line + "\n" }
+                    let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+                    Log.agent.error("GLMClient HTTP error status=\(status) body=\(errBody.prefix(500))")
+                    throw AgentServiceError.upstream("GLM API error (\(status)): \(errBody.prefix(200))")
                 }
                 try await AgentProvider.anthropic.parseSSE(bytes: bytes, continuation: continuation)
                 Log.agent.notice("GLMClient stream completed successfully")
