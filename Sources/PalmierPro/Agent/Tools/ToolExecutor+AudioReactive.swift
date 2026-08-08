@@ -77,7 +77,7 @@ extension ToolExecutor {
             isActive: isActive
         )
 
-        let mediaAsset = editor.mediaAssets.first(where: { $0.id == sourceClip.mediaRef })
+        let mediaURL = editor.mediaAssets.first(where: { $0.id == sourceClip.mediaRef })?.url
         let fps = editor.timeline.fps
 
         let snapshot = timelineSnapshot(editor)
@@ -88,7 +88,7 @@ extension ToolExecutor {
             AudioAnalysisEngine.bake(
                 targetClip: targetClip,
                 sourceClip: sourceClip,
-                mediaAsset: mediaAsset,
+                mediaURL: mediaURL,
                 spec: spec,
                 fps: fps
             )

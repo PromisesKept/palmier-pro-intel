@@ -425,7 +425,7 @@ public enum MotionDirectorEngine {
     }
 
     /// Generate keyframe plan from intent + clip
-    public static func generatePlan(intent: MotionIntent, clip: Clip, fps: Int) -> MotionPlan {
+    static func generatePlan(intent: MotionIntent, clip: Clip, fps: Int) -> MotionPlan {
         var plan = MotionPlan(
             positionKeyframes: [],
             scaleKeyframes: [],
@@ -605,7 +605,7 @@ public enum MotionDirectorEngine {
     }
 
     /// Apply motion plan keyframes to clip
-    public static func applyPlan(_ plan: MotionPlan, to clip: inout Clip) {
+    static func applyPlan(_ plan: MotionPlan, to clip: inout Clip) {
         func toInterpolation(_ easingStr: String) -> Interpolation {
             switch easingStr.lowercased() {
             case "spring": return .spring

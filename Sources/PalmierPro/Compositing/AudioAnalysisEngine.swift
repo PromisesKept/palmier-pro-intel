@@ -9,7 +9,7 @@ enum AudioAnalysisEngine {
     static func bake(
         targetClip: Clip,
         sourceClip: Clip,
-        mediaAsset: MediaAsset?,
+        mediaURL: URL?,
         spec: AudioReactiveSpec,
         fps: Int = 30
     ) -> Clip {
@@ -19,11 +19,11 @@ enum AudioAnalysisEngine {
 
         // Try reading PCM audio samples from source audio media file off main thread
         let pcmBuffer: AudioPCMData? = {
-            guard let mediaAsset, mediaAsset.url.isFileURL,
-                  FileManager.default.fileExists(atPath: mediaAsset.url.path) else {
+            guard let url = mediaURL, url.isFileURL,
+                  FileManager.default.fileExists(atPath: url.path) else {
                 return nil
             }
-            return AudioPCMData(fileURL: mediaAsset.url)
+            return AudioPCMData(fileURL: url)
         }()
 
         // Compute raw energy values per timeline frame
@@ -183,7 +183,7 @@ enum AudioAnalysisEngine {
         return clip
     }
 
-    // MARK: - Spectrum Analysis with Accelerate FFT
+    // MARK: - Spectrum Analysis with DFT Bins
 
     private static func analyzeSpectrumEnergy(
         samples: [Float],
@@ -204,21 +204,10 @@ enum AudioAnalysisEngine {
         }
 
         // Apply Hanning Window
-        var window = [Float](repeating: 0, count: fftSize)
-        vDSP_hann_window(&window, vDSP_Length(fftSize), Int32(vDSP_HanningWindow))
-        vDSP_vmul(windowed, 1, window, 1, &windowed, 1, vDSP_Length(fftSize))
-
-        let log2n = vDSP_Length(log2(Double(fftSize)))
-        guard let fft = vDSP.RealFFT(log2n: log2n) else { return 0.0 }
-
-        var realOutput = [Float](repeating: 0, count: fftSize / 2)
-        var imagOutput = [Float](repeating: 0, count: fftSize / 2)
-
-        realOutput.withUnsafeMutableBufferPointer { realPtr in
-            imagOutput.withUnsafeMutableBufferPointer { imagPtr in
-                var splitComplex = DSPSplitComplex(realp: realPtr.baseAddress!, imagp: imagPtr.baseAddress!)
-                fft.forward(input: windowed, output: &splitComplex)
-            }
+        let fn = Float(fftSize - 1)
+        for i in 0..<fftSize {
+            let w = 0.5 * (1.0 - cos(2.0 * .pi * Float(i) / fn))
+            windowed[i] *= w
         }
 
         let binHz = sampleRate / Double(fftSize)
@@ -226,12 +215,22 @@ enum AudioAnalysisEngine {
         let minBin = max(0, min(fftSize / 2 - 1, Int(floor(range.lowerBound / binHz))))
         let maxBin = max(minBin, min(fftSize / 2 - 1, Int(ceil(range.upperBound / binHz))))
 
+        let n = Double(fftSize)
         var sumMag: Double = 0.0
         var count: Double = 0.0
+
         for bin in minBin...maxBin {
-            let r = Double(realOutput[bin])
-            let i = Double(imagOutput[bin])
-            sumMag += sqrt(r * r + i * i)
+            let angleStep = 2.0 * Double.pi * Double(bin) / n
+            var realSum: Double = 0.0
+            var imagSum: Double = 0.0
+            for idx in 0..<fftSize {
+                let sampleVal = Double(windowed[idx])
+                let angle = angleStep * Double(idx)
+                realSum += sampleVal * cos(angle)
+                imagSum -= sampleVal * sin(angle)
+            }
+            let mag = sqrt(realSum * realSum + imagSum * imagSum)
+            sumMag += mag
             count += 1.0
         }
 
