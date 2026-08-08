@@ -82,9 +82,9 @@ public enum MotionPathEvaluator {
             let progress = Double(frame) / Double(durationFrames)
             let sample = evaluate(path: path, progress: progress)
 
-            posKeyframes.append(Keyframe(offsetFrame: frame, value: AnimPair(x: sample.position.x, y: sample.position.y)))
+            posKeyframes.append(Keyframe(frame: frame, value: AnimPair(a: sample.position.x, b: sample.position.y)))
             if path.autoOrient {
-                rotKeyframes.append(Keyframe(offsetFrame: frame, value: sample.rotationDegrees))
+                rotKeyframes.append(Keyframe(frame: frame, value: sample.rotationDegrees))
             }
         }
 
