@@ -3,6 +3,7 @@ import SwiftUI
 struct CaptionTab: View {
     @Environment(EditorViewModel.self) var editor
     @Bindable private var account = AccountService.shared
+    private let platformCapabilities = PlatformCapabilities.current
 
     @State private var style: TextStyle = CaptionTab.defaultStyle
     @State private var center = AppTheme.Caption.defaultCenter
@@ -58,6 +59,9 @@ struct CaptionTab: View {
         account.budgetCredits == nil ? nil : account.remainingCredits
     }
     private var cloudModeUnavailableMessage: String? {
+        if let reason = provider.platformSupport(in: platformCapabilities).unavailability?.diagnostic {
+            return reason
+        }
         guard provider == .cloud else { return nil }
         guard account.isSignedIn else { return "Sign in to use Cloud." }
         return nil
@@ -111,6 +115,7 @@ struct CaptionTab: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(AppTheme.Background.surfaceColor)
         .task {
+            guard platformCapabilities.canAttempt(.localTranscription) else { return }
             guard supportedLocales.isEmpty else { return }
             supportedLocales = (await Transcription.supportedLocales())
                 .sorted { languageName($0) < languageName($1) }
@@ -148,7 +153,9 @@ struct CaptionTab: View {
             ) { sourceMenu }
             InspectorRow(
                 label: "Mode",
-                labelHelp: "Local runs with Apple's SpeechAnalyzer. Cloud uses credits and a more accurate model with more capabilities.",
+                labelHelp: platformCapabilities.canAttempt(.localTranscription)
+                    ? "Local runs with Apple's SpeechAnalyzer. Cloud uses credits and a more accurate model with more capabilities."
+                    : "Cloud transcription uses credits and provides word timing, language detection, and speaker labels.",
                 onReset: { provider = .cloud }
             ) { providerPicker }
         }
@@ -233,7 +240,9 @@ struct CaptionTab: View {
 
     private var providerPicker: some View {
         HStack(spacing: AppTheme.Spacing.md) {
-            providerOption(.local, title: TranscriptionProvider.local.label)
+            if platformCapabilities.canAttempt(.localTranscription) {
+                providerOption(.local, title: TranscriptionProvider.local.label)
+            }
             providerOption(.cloud, title: TranscriptionProvider.cloud.label)
         }
         .fixedSize()

@@ -170,17 +170,17 @@ extension ToolExecutor {
         }
         let account = AccountService.shared
         let cost = await estimatedCloudCost()
-        let provider: TranscriptionProvider
-        if MLXWhisperTranscriber.isAvailable() {
-            provider = .mlxWhisper
-        } else if Self.canUseCloudTranscription(
+        let cloudAvailable = Self.canUseCloudTranscription(
             isSignedIn: account.isSignedIn,
             remainingCredits: account.remainingCredits,
             estimatedCost: cost
-        ) {
-            provider = .cloud
-        } else {
-            provider = .local
+        )
+        guard let provider = Self.transcriptionProvider(
+            capabilities: platformCapabilities,
+            mlxWhisperAvailable: MLXWhisperTranscriber.isAvailable(),
+            cloudAvailable: cloudAvailable
+        ) else {
+            throw ToolError("No transcription provider is available. Sign in and add credits to use Cloud transcription.")
         }
         return TranscriptionToolContext(
             provider: provider,
@@ -192,6 +192,17 @@ extension ToolExecutor {
         guard isSignedIn else { return false }
         guard estimatedCost > 0 else { return true }
         return remainingCredits >= estimatedCost
+    }
+
+    static func transcriptionProvider(
+        capabilities: PlatformCapabilities,
+        mlxWhisperAvailable: Bool,
+        cloudAvailable: Bool
+    ) -> TranscriptionProvider? {
+        if capabilities.canAttempt(.mlxWhisperTranscription), mlxWhisperAvailable { return .mlxWhisper }
+        if capabilities.canAttempt(.cloudTranscription), cloudAvailable { return .cloud }
+        if capabilities.canAttempt(.localTranscription) { return .local }
+        return nil
     }
 
     static func parseLocale(_ args: [String: Any], path: String) async throws -> Locale? {

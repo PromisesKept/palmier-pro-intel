@@ -426,23 +426,7 @@ struct ModelsPane: View {
 
     private var onDeviceModelsSection: some View {
         let isSigLIPInstalled = ModelDownloader.installed(for: SearchIndexConfig.manifest) != nil
-        let isWhisperMLXDownloaded = MLXWhisperTranscriber.isModelDownloaded()
-
         let siglipFolder = ModelDownloader.modelsDir
-        let hfWhisperDir = MLXWhisperTranscriber.modelWeightsURL
-        let homeDir = FileManager.default.homeDirectoryForCurrentUser
-        let hfCacheDir = homeDir.appendingPathComponent(".cache/huggingface/hub")
-        let scriptsDir = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("scripts/transcription")
-
-        let whisperFolder: URL = {
-            if FileManager.default.fileExists(atPath: hfWhisperDir.path) {
-                return hfWhisperDir
-            } else if FileManager.default.fileExists(atPath: hfCacheDir.path) {
-                return hfCacheDir
-            } else {
-                return scriptsDir
-            }
-        }()
 
         return SettingsSection(title: "On-Device Models (Local Mac)") {
             VStack(spacing: 0) {
@@ -459,20 +443,43 @@ struct ModelsPane: View {
                 )
                 Divider().overlay(AppTheme.Border.subtleColor)
 
-                onDeviceRow(
-                    name: "Whisper Large V3 Turbo (MLX)",
-                    source: "mlx-community/whisper-large-v3-turbo",
-                    size: "1.6 GB • Metal / NPU",
-                    statusText: isWhisperMLXDownloaded ? "Downloaded & Ready" : (isDownloadingWhisper ? "Downloading…" : "On Demand"),
-                    isInstalled: isWhisperMLXDownloaded,
-                    isDownloading: isDownloadingWhisper,
-                    progress: whisperProgress,
-                    folderURL: whisperFolder,
-                    onDownload: { downloadWhisper() }
-                )
+                if PlatformCapabilities.current.canAttempt(.mlxWhisperTranscription) {
+                    whisperModelRow
+                } else {
+                    onDeviceRow(
+                        name: "Whisper Large V3 Turbo (MLX)",
+                        source: "mlx-community/whisper-large-v3-turbo",
+                        size: "1.6 GB • Metal / NPU",
+                        statusText: PlatformCapabilities.current.unavailableMessage(for: .mlxWhisperTranscription) ?? "Unavailable",
+                        isInstalled: false,
+                        isAvailable: false
+                    )
+                }
             }
             .padding(.vertical, AppTheme.Spacing.xs)
         }
+    }
+
+    private var whisperModelRow: some View {
+        let isDownloaded = MLXWhisperTranscriber.isModelDownloaded()
+        let weights = MLXWhisperTranscriber.modelWeightsURL
+        let cache = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".cache/huggingface/hub")
+        let scripts = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("scripts/transcription")
+        let folder = FileManager.default.fileExists(atPath: weights.path)
+            ? weights
+            : (FileManager.default.fileExists(atPath: cache.path) ? cache : scripts)
+
+        return onDeviceRow(
+            name: "Whisper Large V3 Turbo (MLX)",
+            source: "mlx-community/whisper-large-v3-turbo",
+            size: "1.6 GB • Metal / NPU",
+            statusText: isDownloaded ? "Downloaded & Ready" : (isDownloadingWhisper ? "Downloading…" : "On Demand"),
+            isInstalled: isDownloaded,
+            isDownloading: isDownloadingWhisper,
+            progress: whisperProgress,
+            folderURL: folder,
+            onDownload: { downloadWhisper() }
+        )
     }
 
     private func onDeviceRow(
@@ -481,6 +488,7 @@ struct ModelsPane: View {
         size: String,
         statusText: String,
         isInstalled: Bool,
+        isAvailable: Bool = true,
         isDownloading: Bool = false,
         progress: Double = 0.0,
         folderURL: URL? = nil,
@@ -493,7 +501,7 @@ struct ModelsPane: View {
                         .font(.system(size: AppTheme.FontSize.md, weight: AppTheme.FontWeight.medium))
                         .foregroundStyle(AppTheme.Text.primaryColor)
 
-                    Image(systemName: isInstalled ? "checkmark.circle.fill" : "arrow.down.circle")
+                    Image(systemName: isInstalled ? "checkmark.circle.fill" : (isAvailable ? "arrow.down.circle" : "xmark.circle"))
                         .font(.system(size: AppTheme.FontSize.xs))
                         .foregroundStyle(isInstalled ? Color.green : AppTheme.Text.secondaryColor)
                 }
@@ -514,7 +522,7 @@ struct ModelsPane: View {
                 }
             }
 
-            if !isInstalled && !isDownloading, let onDownload {
+            if isAvailable && !isInstalled && !isDownloading, let onDownload {
                 Button(action: onDownload) {
                     HStack(spacing: AppTheme.Spacing.xxs) {
                         Image(systemName: "arrow.down.circle.fill")
@@ -580,6 +588,7 @@ struct ModelsPane: View {
     }
 
     private func downloadWhisper() {
+        guard PlatformCapabilities.current.canAttempt(.mlxWhisperTranscription) else { return }
         guard !isDownloadingWhisper else { return }
         isDownloadingWhisper = true
         whisperProgress = 0.05

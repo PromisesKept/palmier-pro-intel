@@ -31,6 +31,7 @@ extension EditorViewModel {
     }
 
     func enhancePendingDenoises() {
+        guard PlatformCapabilities.current.canAttempt(.audioDenoise) else { return }
         for track in timeline.tracks {
             for clip in track.clips where clip.hasDenoiseEnabled {
                 enhanceAudioIfNeeded(for: clip)
@@ -39,6 +40,7 @@ extension EditorViewModel {
     }
 
     func enhanceAudioIfNeeded(for clip: Clip) {
+        guard PlatformCapabilities.current.canAttempt(.audioDenoise) else { return }
         let mediaRef = clip.mediaRef
         guard clip.hasDenoiseEnabled, clip.denoiseAmount > 0,
               !denoiseBaked.contains(mediaRef),

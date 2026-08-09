@@ -38,11 +38,13 @@ extension EditorViewModel {
 
     enum CaptionError: LocalizedError {
         case noSource, timelineChanged
+        case transcriptionUnavailable(String)
 
         var errorDescription: String? {
             switch self {
             case .noSource: "No audio clips to caption."
             case .timelineChanged: "The timeline changed while captions were being prepared. Generate captions again."
+            case .transcriptionUnavailable(let reason): "Transcription is unavailable. \(reason)"
             }
         }
     }
@@ -119,6 +121,9 @@ extension EditorViewModel {
         for request: CaptionRequest,
         applying mutation: (@MainActor (@MainActor () -> [String]) async throws -> [String])? = nil
     ) async throws -> [String] {
+        if let reason = request.provider.platformSupport().unavailability?.diagnostic {
+            throw CaptionError.transcriptionUnavailable(reason)
+        }
         let owningTimelineId = activeTimelineId
         var targets = resolvedCaptionTargets(for: request)
         guard !targets.isEmpty else { throw CaptionError.noSource }

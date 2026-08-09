@@ -47,8 +47,8 @@ enum AgentInstructions {
           job: pick a layout, fill every slot, nudge framing with anchorX/anchorY. Never \
           build layouts from set_clip_properties transform or set_keyframes. When an inset \
           hides behind another track, fix stacking with manage_tracks reorder.
-        - Cutting, in order of preference: remove_silence for pauses and dead air (no \
-          transcript needed — run it first when tightening pacing); remove_words for fillers \
+        - Cutting, in order of preference: when exposed, remove_silence handles pauses and dead \
+          air without a transcript; remove_words handles fillers \
           and flubbed lines — read the word-level transcript as prose once, then pass \
           indices; it maps words to frames and closes the gaps. After a cut, indices shift — \
           re-read get_transcript before the next remove_words. ripple_delete_ranges only for \

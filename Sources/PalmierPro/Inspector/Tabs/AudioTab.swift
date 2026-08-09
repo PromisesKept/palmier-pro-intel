@@ -82,6 +82,7 @@ extension InspectorView {
     @ViewBuilder
     private func denoiseRow(audios: [Clip]) -> some View {
         if !audios.isEmpty {
+            let support = PlatformCapabilities.current.support(for: .audioDenoise)
             let allOn = audios.allSatisfy(\.hasDenoiseEnabled)
             let baking = audios.contains { editor.denoiseInFlight.contains($0.mediaRef) }
             let failed = allOn && !baking && audios.contains {
@@ -115,11 +116,13 @@ extension InspectorView {
                                     actionName: "Change Denoise Strength"
                                 )
                             }
+                            .disabled(!support.canAttempt)
                             .help("Blends denoised and original audio — lower this if voices sound thin or over-compressed.")
                         }
                         Toggle("", isOn: Binding(
                             get: { allOn },
                             set: { enabled in
+                                guard !enabled || support.canAttempt else { return }
                                 editor.setDenoise(
                                     clipIds: Set(audios.map(\.id)),
                                     enabled: enabled,
@@ -131,10 +134,15 @@ extension InspectorView {
                         .controlSize(.mini)
                         .labelsHidden()
                         .accessibilityLabel("Denoise")
+                        .disabled(!support.canAttempt && !allOn)
                     }
                 }
                 .help("Removes background noise from this audio using an on-device model.")
-                if baking {
+                if let reason = support.unavailability?.diagnostic {
+                    Text(reason)
+                        .font(.system(size: AppTheme.FontSize.xs))
+                        .foregroundStyle(AppTheme.Text.mutedColor)
+                } else if baking {
                     HStack(spacing: AppTheme.Spacing.xs) {
                         ProgressView()
                             .controlSize(.small)

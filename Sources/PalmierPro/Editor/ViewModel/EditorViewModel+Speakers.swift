@@ -70,6 +70,10 @@ extension EditorViewModel {
 
     /// `transcribeMissing` is the explicit button only — it costs credits; the auto-run stays cached-only.
     func identifySpeakers(transcribeMissing: Bool = false) {
+        guard PlatformCapabilities.current.canAttempt(.speakerIdentification) else {
+            speakerIdentifyError = PlatformCapabilities.current.unavailableMessage(for: .speakerIdentification)
+            return
+        }
         guard !speakerIdentifyInFlight else { return }
         if transcribeMissing, !AccountService.shared.isSignedIn {
             speakerIdentifyError = "Sign in to use Cloud transcription."

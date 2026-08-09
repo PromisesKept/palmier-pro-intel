@@ -22,7 +22,7 @@ enum MLXWhisperTranscriber {
     }
 
     static func isAvailable() -> Bool {
-        findScriptURL() != nil
+        PlatformCapabilities.current.canAttempt(.mlxWhisperTranscription) && findScriptURL() != nil
     }
 
     static var modelWeightsURL: URL {
@@ -39,6 +39,9 @@ enum MLXWhisperTranscriber {
         language: String? = nil,
         modelPath: String = "mlx-community/whisper-large-v3-turbo"
     ) async throws -> TranscriptionResult {
+        if let reason = PlatformCapabilities.current.unavailableMessage(for: .mlxWhisperTranscription) {
+            throw TranscriptionError.analysisFailed(reason)
+        }
         try await Task.detached(priority: .userInitiated) {
             let outputJSON = FileManager.default.temporaryDirectory
                 .appendingPathComponent("mlx-whisper-\(UUID().uuidString).json")

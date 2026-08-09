@@ -16,6 +16,7 @@ final class ToolExecutor {
     private var mcpClientInfo: MCPClientInfo?
     private(set) var mcpSessionActivation = Analytics.SessionActivation()
     let exportQueue: ExportQueue
+    let platformCapabilities: PlatformCapabilities
 
     var editor: EditorViewModel? {
         frontmostProjectProvider == nil ? inAppEditor : sessionProject?.editorViewModel
@@ -30,18 +31,28 @@ final class ToolExecutor {
 
     var frontmostProject: VideoProject? { frontmostProjectProvider?() }
 
-    init(editor: EditorViewModel, exportQueue: ExportQueue = .shared) {
+    init(
+        editor: EditorViewModel,
+        exportQueue: ExportQueue = .shared,
+        platformCapabilities: PlatformCapabilities = .current
+    ) {
         self.inAppEditor = editor
         self.frontmostProjectProvider = nil
         self.exportQueue = exportQueue
+        self.platformCapabilities = platformCapabilities
     }
 
-    init(projectProvider: @escaping () -> VideoProject?, exportQueue: ExportQueue = .shared) {
+    init(
+        projectProvider: @escaping () -> VideoProject?,
+        exportQueue: ExportQueue = .shared,
+        platformCapabilities: PlatformCapabilities = .current
+    ) {
         let project = projectProvider()
         self.inAppEditor = nil
         self.frontmostProjectProvider = projectProvider
         self.boundProject = project
         self.exportQueue = exportQueue
+        self.platformCapabilities = platformCapabilities
     }
 
     func bindProject(_ project: VideoProject?) {
@@ -68,6 +79,18 @@ final class ToolExecutor {
                 failureReason: "unknown_tool"
             )
             return .error("Unknown tool: \(name)")
+        }
+        if let feature = tool.requiredPlatformFeature,
+           let reason = platformCapabilities.unavailableMessage(for: feature) {
+            captureToolAnalytics(
+                toolName: tool.rawValue,
+                source: source,
+                projectId: editor?.projectId,
+                status: "failed",
+                started: started,
+                failureReason: "platform_unavailable"
+            )
+            return .error("\(tool.rawValue) is unavailable on this Mac. \(reason)")
         }
         activateMCPSessionIfNeeded(source: source, toolName: tool.rawValue)
 

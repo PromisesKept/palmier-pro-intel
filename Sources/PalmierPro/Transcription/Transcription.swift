@@ -14,6 +14,20 @@ enum TranscriptionProvider: String, CaseIterable, Sendable, Codable {
         case .mlxWhisper: "Whisper MLX (Local)"
         }
     }
+
+    func platformSupport(
+        in capabilities: PlatformCapabilities = .current
+    ) -> PlatformFeatureSupport {
+        capabilities.support(for: platformFeature)
+    }
+
+    private var platformFeature: PlatformFeature {
+        switch self {
+        case .local: .localTranscription
+        case .cloud: .cloudTranscription
+        case .mlxWhisper: .mlxWhisperTranscription
+        }
+    }
 }
 
 struct TranscriptionWord: Sendable, Codable {

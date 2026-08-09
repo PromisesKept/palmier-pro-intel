@@ -21,7 +21,8 @@ struct SpeechTab: View {
     }
 
     private var speakersSection: some View {
-        EditorPanelGroup("Speakers") {
+        let support = PlatformCapabilities.current.support(for: .speakerIdentification)
+        return EditorPanelGroup("Speakers") {
             InspectorRow(
                 label: "Mark Speakers",
                 labelHelp: "Tints waveforms by speaker. Voices are matched across clips using cloud transcripts.",
@@ -29,18 +30,28 @@ struct SpeechTab: View {
             ) {
                 Toggle("", isOn: Binding(
                     get: { editor.markSpeakers },
-                    set: { editor.markSpeakers = $0 }
+                    set: { enabled in
+                        guard !enabled || support.canAttempt else { return }
+                        editor.markSpeakers = enabled
+                    }
                 ))
                 .toggleStyle(.switch)
                 .controlSize(.mini)
                 .labelsHidden()
                 .accessibilityLabel("Mark Speakers")
+                .disabled(!support.canAttempt && !editor.markSpeakers)
             }
             HStack(spacing: AppTheme.Spacing.sm) {
                 Button(editor.projectSpeakers.isEmpty ? "Identify Speakers" : "Refresh") { editor.identifySpeakers(transcribeMissing: true) }
                     .controlSize(.small)
-                    .disabled(editor.speakerIdentifyInFlight)
+                    .disabled(editor.speakerIdentifyInFlight || !support.canAttempt)
                     .help("Matches voices across clips, transcribing untranscribed timeline clips first (uses credits). Transcripts and voice fingerprints are cached, so re-runs are fast.")
+            }
+            if let reason = support.unavailability?.diagnostic {
+                Text(reason)
+                    .font(.system(size: AppTheme.FontSize.xs))
+                    .foregroundStyle(AppTheme.Text.mutedColor)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             if let error = editor.speakerIdentifyError {
                 Text(error)
@@ -83,7 +94,8 @@ struct SpeechTab: View {
     }
 
     private var silenceSection: some View {
-        EditorPanelGroup("Silence Detection") {
+        let support = PlatformCapabilities.current.support(for: .voiceActivityDetection)
+        return EditorPanelGroup("Silence Detection") {
             InspectorRow(
                 label: "Mark Silence",
                 labelHelp: "Speech is detected on-device in the background. Dims quiet, speech-free spans on timeline waveforms.",
@@ -91,12 +103,22 @@ struct SpeechTab: View {
             ) {
                 Toggle("", isOn: Binding(
                     get: { editor.markDeadAir },
-                    set: { editor.markDeadAir = $0 }
+                    set: { enabled in
+                        guard !enabled || support.canAttempt else { return }
+                        editor.markDeadAir = enabled
+                    }
                 ))
                 .toggleStyle(.switch)
                 .controlSize(.mini)
                 .labelsHidden()
                 .accessibilityLabel("Mark Silence")
+                .disabled(!support.canAttempt && !editor.markDeadAir)
+            }
+            if let reason = support.unavailability?.diagnostic {
+                Text(reason)
+                    .font(.system(size: AppTheme.FontSize.xs))
+                    .foregroundStyle(AppTheme.Text.mutedColor)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             if editor.speechAnalyzingCount > 0 {
                 HStack(spacing: AppTheme.Spacing.xs) {
@@ -115,10 +137,11 @@ struct SpeechTab: View {
 
     private var removeSilenceRow: some View {
         let count = editor.allDeadAir().reduce(0) { $0 + $1.ranges.count }
+        let isAvailable = PlatformCapabilities.current.canAttempt(.voiceActivityDetection)
         return HStack(spacing: AppTheme.Spacing.sm) {
             Button("Remove Silence") { editor.removeAllDeadAir() }
                 .controlSize(.small)
-                .disabled(count == 0)
+                .disabled(count == 0 || !isAvailable)
                 .help("Ripple-deletes every silent section; downstream clips close the gaps.")
             if count > 0 {
                 Text(count == 1 ? "1 section" : "\(count) sections")
