@@ -37,7 +37,7 @@ enum AudioTrackExtractor {
         ) else {
             throw ExtractionError(reason: "M4A export is unavailable")
         }
-        try await session.export(to: outputURL, as: .m4a)
+        try await session.exportCompatible(to: outputURL, as: .m4a)
         return outputURL
     }
 }

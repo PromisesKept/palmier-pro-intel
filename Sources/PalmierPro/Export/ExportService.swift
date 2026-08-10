@@ -238,7 +238,7 @@ final class ExportService {
                 defer { stateTask.cancel() }
 
                 let exportTask = Task { @MainActor in
-                    try await session.export(to: stagingURL, as: fileType)
+                    try await session.exportCompatible(to: stagingURL, as: fileType)
                 }
                 try await withTaskCancellationHandler {
                     while observationPhase == .pending {

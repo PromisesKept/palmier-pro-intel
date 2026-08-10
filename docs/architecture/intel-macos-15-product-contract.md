@@ -48,11 +48,11 @@ The command first runs `scripts/check-intel-dependencies.sh`. The preflight vali
 
 `Vendor/convex-swift` pins the Swift 0.8.1 API and a Rust binary rebuilt from the matching `convex-mobile` revision. `Vendor/clerk-convex-swift` pins the Clerk bridge to the same local Convex module. `scripts/build-convex-intel.sh` is the reproducible artifact build entry point.
 
-The Intel application build remains blocked until the next migration stage removes macOS 26 API usage. That is a migration blocker, not an exception to this contract.
+The Intel debug and release application builds now compile with a macOS 15 deployment target. The compatibility decisions and verification evidence are recorded in the [Stage 2 result](intel-macos-15-stage-2.md).
 
-## Next-stage gate
+## Completed capability gate
 
-The Convex feasibility stage may begin when:
+Stage 0 admitted the Convex feasibility work after:
 
 - the capability matrix has automated Intel and Apple-silicon coverage;
 - unavailable Agent tools are filtered and guarded at execution;
@@ -60,9 +60,9 @@ The Convex feasibility stage may begin when:
 - background ML work does not start when its platform capability is unavailable;
 - the Intel build command and its expected current blockers are documented.
 
-## Convex feasibility gate
+## Completed Convex feasibility gate
 
-The Convex feasibility stage completes when:
+Stage 1 completed after:
 
 - the pinned Convex Swift API and matching Rust core build reproducibly for `x86_64-apple-darwin` with a macOS 15 deployment target;
 - the vendored Clerk bridge and Palmier target compile against that single Convex module;

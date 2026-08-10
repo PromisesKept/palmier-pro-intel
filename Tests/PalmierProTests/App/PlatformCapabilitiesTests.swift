@@ -100,4 +100,10 @@ struct PlatformCapabilitiesTests {
             cloudAvailable: true
         ) == .cloud)
     }
+
+    @Test func directLocalTranscriptionCallIsRefusedByTheSameCapabilityMatrix() {
+        #expect(throws: TranscriptionError.self) {
+            try Transcription.requireLocalTranscription(in: .intelMacOS15Contract)
+        }
+    }
 }

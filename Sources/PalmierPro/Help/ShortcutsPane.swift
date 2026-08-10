@@ -74,7 +74,7 @@ struct ShortcutsPane: View {
             .padding(.bottom, AppTheme.Spacing.xxl)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .scrollEdgeEffectStyle(.soft, for: .top)
+        .appSoftScrollEdgeEffect(for: .top)
     }
 
     private func shortcutColumn(groups: [ShortcutGroup]) -> some View {

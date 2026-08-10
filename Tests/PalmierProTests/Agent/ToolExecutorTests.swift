@@ -2332,6 +2332,7 @@ struct ToolExecutorTextFolderTests {
         let json = try await h.runOK("get_transcript") as? [String: Any]
         #expect((json?["clips"] as? [Any])?.isEmpty == true)
         #expect(json?["timing"] as? String == "projectFrames")
+        #expect(json?["transcriptionSource"] == nil)
     }
 
     @Test func getTranscriptSkipsClipsWithoutAudio() async throws {

@@ -61,15 +61,14 @@ enum VideoTrimExtractor {
         let targetFps: Int32 = nominal >= 24 && nominal <= 60
             ? Int32(Float(nominal).rounded())
             : 30
-        let videoComposition = try await AVVideoComposition.videoComposition(
+        let videoComposition = try await AVMutableVideoComposition.videoComposition(
             withPropertiesOf: composition
         )
-        var videoConfig = videoComposition.palmierConfiguration()
-        videoConfig.frameDuration = CMTime(value: 1, timescale: targetFps)
-        session.videoComposition = AVVideoComposition(configuration: videoConfig)
+        videoComposition.frameDuration = CMTime(value: 1, timescale: targetFps)
+        session.videoComposition = videoComposition
 
         Log.generation.notice("trim-extract start frames=\(trim.trimStartFrame)..<\(trim.trimStartFrame + trim.sourceFramesConsumed) timelineFps=\(trim.fps) sourceFps=\(nominal) outFps=\(targetFps)")
-        try await session.export(to: outputURL, as: .mp4)
+        try await session.exportCompatible(to: outputURL, as: .mp4)
         Log.generation.notice("trim-extract ok url=\(outputURL.lastPathComponent)")
         return outputURL
     }

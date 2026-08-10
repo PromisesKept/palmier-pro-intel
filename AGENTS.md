@@ -1,6 +1,6 @@
 # PalmierPro
 
-AI-native macOS video editor. Swift 6.2, SwiftUI + AppKit, AVFoundation. macOS 26 only, arm64 only. Non-sandboxed Developer ID app.
+AI-native macOS video editor. Swift 6.2, SwiftUI + AppKit, AVFoundation. The public build targets macOS 26 on arm64; the Intel fork targets macOS 15 on x86_64 without `BundledSpeech`. Non-sandboxed Developer ID app.
 
 ## Build
 
@@ -11,6 +11,7 @@ swift test
 ```
 
 Use `swift build --traits BundledSpeech` for changes that touch MLX, speech analysis, transcription, or bundled speech resources.
+Intel builds must use `scripts/build-intel.sh` and must not enable `BundledSpeech`.
 
 ## Engineering approach
 
@@ -244,7 +245,7 @@ Rule: **any drop target that spans an area containing other drop targets must us
 
 - Run `swift build` after source changes.
 - Run focused tests for the changed behavior. Run `swift test` for core editor, persistence, undo, concurrency, shared infrastructure, or broad refactors.
-- Run `swift build --traits BundledSpeech` for speech, MLX, transcription, or bundled-model changes.
+- Run `swift build --traits BundledSpeech` for speech, MLX, transcription, or bundled-model changes on Apple silicon. Intel verification must keep that trait disabled.
 - For concurrency changes, exercise cancellation and lifecycle paths and use Thread Sanitizer or concurrency diagnostics when applicable.
 - For responsiveness and performance changes, verify with Instruments or a focused measurement under a representative large workload.
 - For UI interaction changes, run the app and verify mouse, keyboard, Escape, focus, undo, disabled, and empty states relevant to the change.

@@ -157,7 +157,7 @@ private struct SettingsDetail: View {
                         .padding(.horizontal, AppTheme.Spacing.xxl)
                         .padding(.bottom, AppTheme.Spacing.xxl)
                     }
-                    .scrollEdgeEffectStyle(.soft, for: .top)
+                    .appSoftScrollEdgeEffect(for: .top)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

@@ -161,7 +161,7 @@ struct GenerationView: View {
         }
         .frame(maxWidth: .infinity)
         .frame(height: AppTheme.GenerationPanel.loadingHeight)
-        .glassEffect(.regular, in: .rect(cornerRadius: AppTheme.Radius.xl))
+        .appGlassEffect(.regular, in: .roundedRectangle(cornerRadius: AppTheme.Radius.xl))
         .overlay {
             RoundedRectangle(cornerRadius: AppTheme.Radius.xl, style: .continuous)
                 .strokeBorder(
@@ -243,7 +243,7 @@ struct GenerationView: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { measuredPanelHeight = $0 }
         .background {
             Color.clear
-                .glassEffect(.regular, in: .rect(cornerRadius: AppTheme.Radius.xl))
+                .appGlassEffect(.regular, in: .roundedRectangle(cornerRadius: AppTheme.Radius.xl))
                 .allowsHitTesting(false)
         }
         .overlay {

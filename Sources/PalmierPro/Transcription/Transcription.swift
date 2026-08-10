@@ -1,6 +1,5 @@
 import AVFoundation
 import Foundation
-import Speech
 
 enum TranscriptionProvider: String, CaseIterable, Sendable, Codable {
     case local
@@ -91,6 +90,7 @@ enum TranscriptionError: LocalizedError {
     case decodeFailed
     case audioExtractionFailed(String)
     case analysisFailed(String)
+    case unavailable(String)
 
     var errorDescription: String? {
         switch self {
@@ -104,6 +104,8 @@ enum TranscriptionError: LocalizedError {
             return "Audio extraction failed: \(reason)"
         case .analysisFailed(let reason):
             return "Transcription failed: \(reason)"
+        case .unavailable(let reason):
+            return "On-device transcription is unavailable: \(reason)"
         }
     }
 }
@@ -112,6 +114,7 @@ enum Transcription {
     private static let audioExtractionGate = AsyncSemaphore(value: 2)
 
     static func transcribeVideoAudio(videoURL: URL, censorProfanity: Bool = false, preferredLocale: Locale? = nil, sourceRange: ClosedRange<Double>? = nil) async throws -> TranscriptionResult {
+        try requireLocalTranscription()
         let tempAudioURL = try await extractAudioTrack(from: videoURL, range: sourceRange)
         defer { try? FileManager.default.removeItem(at: tempAudioURL) }
         let result = try await transcribe(fileURL: tempAudioURL, censorProfanity: censorProfanity, preferredLocale: preferredLocale)
@@ -119,7 +122,11 @@ enum Transcription {
     }
 
     static func supportedLocales() async -> [Locale] {
-        await SpeechTranscriber.supportedLocales
+        guard PlatformCapabilities.current.canAttempt(.localTranscription) else { return [] }
+        if #available(macOS 26.0, *) {
+            return await SpeechAnalyzerTranscriber.supportedLocales()
+        }
+        return []
     }
 
     static func bestSupportedLocale(from supported: [Locale]) -> Locale? {
@@ -144,6 +151,7 @@ enum Transcription {
     }
 
     static func transcribe(fileURL: URL, censorProfanity: Bool = false, preferredLocale: Locale? = nil, sourceRange: ClosedRange<Double>? = nil) async throws -> TranscriptionResult {
+        try requireLocalTranscription()
         if let sourceRange {
             let tempURL = try await extractAudioTrack(from: fileURL, range: sourceRange)
             defer { try? FileManager.default.removeItem(at: tempURL) }
@@ -151,106 +159,14 @@ enum Transcription {
             return result.offsetting(by: sourceRange.lowerBound)
         }
 
-        let supported = await SpeechTranscriber.supportedLocales
-        let locale: Locale
-        if let preferredLocale, let match = matchLocale(candidates: [preferredLocale], supported: supported) {
-            locale = match
-        } else if let auto = bestSupportedLocale(from: supported) {
-            locale = auto
-        } else {
-            throw TranscriptionError.unsupportedLocale((preferredLocale ?? Locale.current).identifier(.bcp47))
-        }
-        Log.transcription.notice(
-            "transcribe locale=\(locale.identifier(.bcp47))",
-            telemetry: "Transcription started",
-            data: [
-                "locale": locale.identifier(.bcp47),
-                "censorProfanity": censorProfanity,
-                "hasPreferredLocale": preferredLocale != nil
-            ]
-        )
-
-        let transcriber = SpeechTranscriber(
-            locale: locale,
-            transcriptionOptions: censorProfanity ? [.etiquetteReplacements] : [],
-            reportingOptions: [],
-            attributeOptions: [.audioTimeRange],
-        )
-
-        if let install = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) {
-            Log.transcription.notice(
-                "install model start locale=\(locale.identifier)",
-                telemetry: "Transcription model install started",
-                data: ["locale": locale.identifier(.bcp47)]
-            )
-            do {
-                try await install.downloadAndInstall()
-            } catch {
-                Log.transcription.warning(
-                    "install model failed locale=\(locale.identifier) error=\(error.localizedDescription)",
-                    telemetry: "Transcription model install failed",
-                    data: ["locale": locale.identifier(.bcp47), "error": error.localizedDescription]
-                )
-                throw TranscriptionError.modelInstallFailed(error.localizedDescription)
-            }
-            Log.transcription.notice(
-                "install model ok locale=\(locale.identifier)",
-                telemetry: "Transcription model install finished",
-                data: ["locale": locale.identifier(.bcp47)]
+        if #available(macOS 26.0, *) {
+            return try await SpeechAnalyzerTranscriber.transcribe(
+                fileURL: fileURL,
+                censorProfanity: censorProfanity,
+                preferredLocale: preferredLocale
             )
         }
-
-        let audioFile: AVAudioFile
-        do {
-            audioFile = try AVAudioFile(forReading: fileURL)
-        } catch {
-            throw TranscriptionError.audioExtractionFailed(error.localizedDescription)
-        }
-
-        let analyzer = SpeechAnalyzer(modules: [transcriber])
-
-        let resultsTask = Task { () throws -> [SpeechTranscriber.Result] in
-            var acc: [SpeechTranscriber.Result] = []
-            for try await result in transcriber.results { acc.append(result) }
-            return acc
-        }
-
-        Log.transcription.notice("analyze start file=\(fileURL.lastPathComponent)", telemetry: "Transcription analysis started")
-        do {
-            if let lastSampleTime = try await analyzer.analyzeSequence(from: audioFile) {
-                try await analyzer.finalizeAndFinish(through: lastSampleTime)
-            } else {
-                await analyzer.cancelAndFinishNow()
-            }
-        } catch {
-            resultsTask.cancel()
-            Log.transcription.warning(
-                "analyze failed error=\(error.localizedDescription)",
-                telemetry: "Transcription analysis failed",
-                data: ["error": error.localizedDescription]
-            )
-            throw TranscriptionError.analysisFailed(error.localizedDescription)
-        }
-
-        let collected: [SpeechTranscriber.Result]
-        do {
-            collected = try await resultsTask.value
-        } catch {
-            throw TranscriptionError.analysisFailed(error.localizedDescription)
-        }
-
-        let decoded = decodeResults(collected, locale: locale)
-        Log.transcription.notice(
-            "ok textChars=\(decoded.text.count) words=\(decoded.words.count) lang=\(decoded.language ?? "?")",
-            telemetry: "Transcription finished",
-            data: [
-                "textChars": decoded.text.count,
-                "words": decoded.words.count,
-                "segments": decoded.segments.count,
-                "language": decoded.language ?? "unknown"
-            ]
-        )
-        return decoded
+        throw TranscriptionError.unavailable(PlatformFeatureUnavailability.requiresMacOS(26).diagnostic)
     }
 
     /// Decode the asset's audio track to a PCM file with AVAssetReader
@@ -307,46 +223,11 @@ enum Transcription {
         return outURL
     }
 
-    /// Each `Result` is one endpointed segment; emit it as a TranscriptionSegment
-    /// (text + time range) and walk its runs into per-token TranscriptionWords.
-    private static func decodeResults(
-        _ results: [SpeechTranscriber.Result],
-        locale: Locale,
-    ) -> TranscriptionResult {
-        var words: [TranscriptionWord] = []
-        var segments: [TranscriptionSegment] = []
-        var fullText = ""
-
-        for result in results {
-            let attributed = result.text
-            fullText += String(attributed.characters)
-
-            let segmentText = String(attributed.characters).trimmingCharacters(in: .whitespacesAndNewlines)
-            if !segmentText.isEmpty {
-                segments.append(TranscriptionSegment(
-                    text: segmentText,
-                    start: result.range.start.seconds,
-                    end: result.range.end.seconds,
-                    speaker: nil
-                ))
-            }
-
-            for run in attributed.runs {
-                let runText = String(attributed[run.range].characters)
-                let trimmed = runText.trimmingCharacters(in: .whitespacesAndNewlines)
-                if trimmed.isEmpty { continue }
-                let range = run.audioTimeRange
-                let start = range.map(\.start.seconds)
-                let end = range.map { ($0.start + $0.duration).seconds }
-                words.append(TranscriptionWord(text: trimmed, start: start, end: end, speaker: nil))
-            }
+    static func requireLocalTranscription(
+        in capabilities: PlatformCapabilities = .current
+    ) throws {
+        if let reason = capabilities.unavailableMessage(for: .localTranscription) {
+            throw TranscriptionError.unavailable(reason)
         }
-
-        return TranscriptionResult(
-            text: fullText.trimmingCharacters(in: .whitespacesAndNewlines),
-            language: locale.identifier(.bcp47),
-            words: words,
-            segments: segments,
-        )
     }
 }

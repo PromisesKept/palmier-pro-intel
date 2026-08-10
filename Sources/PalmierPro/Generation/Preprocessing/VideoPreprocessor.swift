@@ -72,29 +72,24 @@ enum VideoPreprocessor {
                 width: max(2, floor(abs(display.width) * scale / 2) * 2),
                 height: max(2, floor(abs(display.height) * scale / 2) * 2)
             )
-            var layerConfig = AVVideoCompositionLayerInstruction.Configuration(assetTrack: track)
-            layerConfig.setTransform(
+            let layer = AVMutableVideoCompositionLayerInstruction(assetTrack: track)
+            layer.setTransform(
                 transform.concatenating(CGAffineTransform(scaleX: scale, y: scale)), at: .zero)
-            let layer = AVVideoCompositionLayerInstruction(configuration: layerConfig)
-            let instructionConfig = AVVideoCompositionInstruction.Configuration(
-                backgroundColor: nil,
-                enablePostProcessing: false,
-                layerInstructions: [layer],
-                requiredSourceSampleDataTrackIDs: [],
-                timeRange: CMTimeRange(start: .zero, duration: try await asset.load(.duration))
+            let instruction = AVMutableVideoCompositionInstruction()
+            instruction.enablePostProcessing = false
+            instruction.layerInstructions = [layer]
+            instruction.timeRange = CMTimeRange(start: .zero, duration: try await asset.load(.duration))
+
+            let videoComposition = try await AVMutableVideoComposition.videoComposition(
+                withPropertiesOf: asset
             )
-            let instruction = AVVideoCompositionInstruction(configuration: instructionConfig)
-            var compositionConfig = try await AVVideoComposition.Configuration(
-                for: asset,
-                prototypeInstruction: instruction
-            )
-            compositionConfig.renderSize = renderSize
-            compositionConfig.instructions = [instruction]
-            session.videoComposition = AVVideoComposition(configuration: compositionConfig)
+            videoComposition.renderSize = renderSize
+            videoComposition.instructions = [instruction]
+            session.videoComposition = videoComposition
         }
         let outputURL = FileIO.temporaryFileURL(pathExtension: "mp4")
         do {
-            try await session.export(to: outputURL, as: .mp4)
+            try await session.exportCompatible(to: outputURL, as: .mp4)
             return outputURL
         } catch {
             try? FileManager.default.removeItem(at: outputURL)

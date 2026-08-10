@@ -457,7 +457,7 @@ struct ExportView: View {
             Button("Close") { editor.showExportDialog = false }
                 .keyboardShortcut(.cancelAction)
             Button(exportQueue.hasActivity ? "Add to Queue" : "Export") { startExport() }
-                .buttonStyle(.glassProminent)
+                .appGlassButtonStyle(.prominent)
                 .buttonBorderShape(.capsule)
                 .keyboardShortcut(.defaultAction)
         }

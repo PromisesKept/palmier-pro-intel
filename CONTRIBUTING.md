@@ -30,7 +30,13 @@ The Intel port targets macOS 15 without bundled speech models. Its current compi
 ./scripts/build-intel.sh debug
 ```
 
-Until the macOS 15 API stage is complete, the command compiles the `x86_64` target and then intentionally rejects its `minos 26.0` executable.
+The macOS 15 API stage is complete. The command builds a native `x86_64` executable and rejects any result whose deployment target is newer than macOS 15.0.
+
+Run the Intel test suite with the same deployment target:
+
+```bash
+swift test --triple x86_64-apple-macosx15.0
+```
 
 The native Convex artifact is checked in. Rebuilding it additionally requires Rustup and CMake:
 
@@ -39,7 +45,7 @@ brew install cmake
 ./scripts/build-convex-intel.sh
 ```
 
-See the [Intel product contract](docs/architecture/intel-macos-15-product-contract.md) and [Stage 1 result](docs/architecture/intel-macos-15-stage-1.md).
+See the [Intel product contract](docs/architecture/intel-macos-15-product-contract.md), [Stage 1 result](docs/architecture/intel-macos-15-stage-1.md), and [Stage 2 result](docs/architecture/intel-macos-15-stage-2.md).
 
 For a bundled debug build that launches the `.app` and streams OSLog:
 

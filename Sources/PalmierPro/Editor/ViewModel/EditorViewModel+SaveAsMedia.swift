@@ -187,6 +187,6 @@ extension EditorViewModel {
             throw ExportError(reason: "export preset unsupported")
         }
         let outType: AVFileType = mediaType == .audio ? .m4a : .mp4
-        try await session.export(to: destURL, as: outType)
+        try await session.exportCompatible(to: destURL, as: outType)
     }
 }

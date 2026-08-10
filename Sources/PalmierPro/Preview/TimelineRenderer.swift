@@ -61,7 +61,7 @@ enum TimelineRenderer {
         try? FileManager.default.removeItem(at: outputURL)
 
         Log.generation.notice("timeline-render start frames=\(startFrame)..<\(startFrame + frameCount) fps=\(timeline.fps)")
-        try await session.export(to: outputURL, as: .mp4)
+        try await session.exportCompatible(to: outputURL, as: .mp4)
         Log.generation.notice("timeline-render ok url=\(outputURL.lastPathComponent)")
         return outputURL
     }

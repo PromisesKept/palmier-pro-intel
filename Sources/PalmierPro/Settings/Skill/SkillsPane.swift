@@ -36,7 +36,7 @@ struct SkillsPane: View {
             ScrollView {
                 skillList
             }
-            .scrollEdgeEffectStyle(.soft, for: .top)
+            .appSoftScrollEdgeEffect(for: .top)
         }
         .frame(maxWidth: AppTheme.Settings.contentMaxWidth, alignment: .leading)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)

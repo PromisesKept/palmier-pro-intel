@@ -18,7 +18,7 @@ struct TimelineWord {
 }
 
 struct TimelineTranscript {
-    let context: TranscriptionToolContext
+    let context: TranscriptionToolContext?
     let words: [TimelineWord]
     let skipped: [[String: Any]]
 
@@ -91,9 +91,9 @@ struct TimelineTranscript {
         var out: [String: Any] = [
             "fps": fps,
             "timing": "projectFrames",
-            "transcriptionSource": context.provider.rawValue,
             "clips": clipsOut,
         ]
+        if let context { out["transcriptionSource"] = context.provider.rawValue }
         if segments {
             out["segmentFormat"] = ["firstWordIndex", "text", "start", "end"]
         } else {
@@ -242,11 +242,16 @@ extension ToolExecutor {
             throw ToolError("granularity must be 'words' or 'segments' (got '\(granularity)')")
         }
 
-        let context = try await transcriptionContext(args, path: "get_transcript") {
-            await editor.captionCloudCreditCost(for: .init(autoDetect: true, provider: .cloud))
+        let transcript: TimelineTranscript
+        if editor.captionTargets(ids: []).isEmpty {
+            transcript = TimelineTranscript(context: nil, words: [], skipped: [])
+        } else {
+            let context = try await transcriptionContext(args, path: "get_transcript") {
+                await editor.captionCloudCreditCost(for: .init(autoDetect: true, provider: .cloud))
+            }
+            transcript = try await timelineTranscript(editor, context: context)
+            lastTranscriptContext = context
         }
-        let transcript = try await timelineTranscript(editor, context: context)
-        lastTranscriptContext = context
 
         let out = transcript.responsePayload(
             fps: editor.timeline.fps,
