@@ -63,9 +63,14 @@ struct ExportView: View {
     @State private var submissionError: String?
     @State private var palmierSummary: (collect: Int, missing: Int, bytes: Int64) = (0, 0, 0)
     @State private var selectedTimelineId: String?
+    @State private var hdrRuntimeSupport: HDRVideoExporter.RuntimeSupport?
 
     private var exportTimeline: Timeline {
         selectedTimelineId.flatMap { editor.timeline(for: $0) } ?? editor.timeline
+    }
+
+    private var hdrProbeID: String {
+        "\(exportTimeline.id)|\(resolution.rawValue)|\(exportTimeline.width)x\(exportTimeline.height)"
     }
 
     var body: some View {
@@ -98,6 +103,19 @@ struct ExportView: View {
             }.value
             guard !Task.isCancelled else { return }
             palmierSummary = summary
+        }
+        .task(id: hdrProbeID) {
+            hdrRuntimeSupport = nil
+            let renderSize = resolution.renderSize(for: CGSize(
+                width: exportTimeline.width,
+                height: exportTimeline.height
+            ))
+            let support = await HDRVideoExporter.runtimeSupport(renderSize: renderSize)
+            guard !Task.isCancelled else { return }
+            hdrRuntimeSupport = support
+            if !support.isAvailable, codec == .hdr {
+                codec = .h265
+            }
         }
     }
 
@@ -179,11 +197,22 @@ struct ExportView: View {
         VStack(spacing: AppTheme.Spacing.zero) {
             settingRow(label: "Codec") {
                 Picker("", selection: $codec) {
-                    ForEach(VideoCodec.allCases) { codec in
+                    ForEach(VideoCodec.availableCases(
+                        hdrRuntimeSupported: hdrRuntimeSupport?.isAvailable == true
+                    )) { codec in
                         Text(codec.rawValue).tag(codec)
                     }
                 }
                 .labelsHidden()
+            }
+
+            if case .unavailable(let reason) = hdrRuntimeSupport {
+                Divider().opacity(AppTheme.Opacity.moderate)
+
+                settingRow(label: "HDR") {
+                    Text(reason)
+                        .foregroundStyle(AppTheme.Text.tertiaryColor)
+                }
             }
 
             Divider().opacity(AppTheme.Opacity.moderate)

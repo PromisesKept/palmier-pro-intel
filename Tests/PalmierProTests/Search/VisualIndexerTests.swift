@@ -8,7 +8,7 @@ import Testing
 /// Requires Phase-0 artifacts; skipped otherwise.
 @Suite("VisualIndexer e2e", .serialized)
 struct VisualIndexerTests {
-    @Test(.enabled(if: VisualEmbedderParityTests.artifactsExist)) func indexesStillImage() async throws {
+    @Test(.enabled(if: VisualEmbedderParityTests.modelArtifactsExist)) func indexesStillImage() async throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("still-\(UUID().uuidString).png")
         try Self.writePNG(to: url)
         let key = try #require(EmbeddingStore.key(for: url))
@@ -44,7 +44,7 @@ struct VisualIndexerTests {
         guard CGImageDestinationFinalize(dest) else { throw NSError(domain: "VisualIndexerTests", code: 3) }
     }
 
-    @Test(.enabled(if: VisualEmbedderParityTests.artifactsExist)) func undecodableFileGetsEmptyIndex() async throws {
+    @Test(.enabled(if: VisualEmbedderParityTests.modelArtifactsExist)) func undecodableFileGetsEmptyIndex() async throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("bogus-\(UUID().uuidString).mp4")
         try Data("not a video".utf8).write(to: url)
         let key = try #require(EmbeddingStore.key(for: url))
@@ -59,7 +59,7 @@ struct VisualIndexerTests {
         #expect(try EmbeddingStore.load(key: key).rows.isEmpty)
     }
 
-    @Test(.enabled(if: VisualEmbedderParityTests.artifactsExist)) func indexAndSearchFixture() async throws {
+    @Test(.enabled(if: VisualEmbedderParityTests.modelArtifactsExist)) func indexAndSearchFixture() async throws {
         let url = try await FixtureVideo.write(scenes: [
             .init(rgb: (30, 30, 220), seconds: 10),
             .init(rgb: (220, 30, 30), seconds: 10),

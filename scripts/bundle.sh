@@ -2,19 +2,21 @@
 set -euo pipefail
 
 # Usage:
-#   scripts/bundle.sh [release|debug]           # ad-hoc signed dev build
+#   scripts/bundle.sh [release|debug] [--intel] # ad-hoc signed dev build
 #   scripts/bundle.sh debug --fast              # fastest: skip dSYM + deep sign, just env+build
 #   scripts/bundle.sh release --sign            # build + Developer ID codesign
 #   scripts/bundle.sh release --dist            # build + sign + notarize + staple + DMG
 
 CONFIG="release"
 MODE="dev"
+PLATFORM="apple-silicon"
 for arg in "$@"; do
   case "$arg" in
     release|debug) CONFIG="$arg" ;;
     --fast)        MODE="fast" ;;
     --sign)        MODE="sign" ;;
     --dist)        MODE="dist" ;;
+    --intel)       PLATFORM="intel" ;;
     *) echo "unknown arg: $arg" >&2; exit 1 ;;
   esac
 done
@@ -42,17 +44,36 @@ PROVISION_PROFILE="${PROVISION_PROFILE:-$ROOT/scripts/Palmier_Pro_Developer_ID.p
 ENTITLEMENTS="$ROOT/scripts/PalmierPro.entitlements"
 KEYCHAIN_ACCESS_GROUP="${KEYCHAIN_ACCESS_GROUP:-MMFLRC7562.io.palmier.pro}"
 RESOURCES="$ROOT/Sources/PalmierPro/Resources"
-APP="$ROOT/.build/PalmierPro.app"
-ZIP="$ROOT/.build/PalmierPro.zip"
-DMG="$ROOT/.build/PalmierPro.dmg"
-
-echo "==> Building ($CONFIG)"
-TRAITS="BundledSpeech"
-if [ "$CONFIG" = "release" ]; then
-  TRAITS="$TRAITS,ProductionTelemetry"
+if [ "$PLATFORM" = "intel" ]; then
+  APP="$ROOT/.build/PalmierPro-Intel.app"
+  ZIP="$ROOT/.build/PalmierPro-Intel.zip"
+  DMG="$ROOT/.build/PalmierPro-Intel.dmg"
+else
+  APP="$ROOT/.build/PalmierPro.app"
+  ZIP="$ROOT/.build/PalmierPro.zip"
+  DMG="$ROOT/.build/PalmierPro.dmg"
 fi
-BUILD_ARGS=(-c "$CONFIG" --traits "$TRAITS")
-swift build "${BUILD_ARGS[@]}"
+
+if [ "$PLATFORM" = "intel" ] && [ "$MODE" = "dist" ] && [ -z "${INTEL_SPARKLE_FEED_URL:-}" ]; then
+  echo "!! INTEL_SPARKLE_FEED_URL is required for an Intel distribution" >&2
+  exit 1
+fi
+
+echo "==> Building ($CONFIG, $PLATFORM)"
+if [ "$PLATFORM" = "intel" ]; then
+  BUILD_ARGS=(--configuration "$CONFIG" --triple x86_64-apple-macosx15.0)
+  if [ "$CONFIG" = "release" ]; then
+    BUILD_ARGS+=(--traits ProductionTelemetry)
+  fi
+  "$ROOT/scripts/build-intel.sh" "$CONFIG"
+else
+  TRAITS="BundledSpeech"
+  if [ "$CONFIG" = "release" ]; then
+    TRAITS="$TRAITS,ProductionTelemetry"
+  fi
+  BUILD_ARGS=(-c "$CONFIG" --traits "$TRAITS")
+  swift build "${BUILD_ARGS[@]}"
+fi
 BIN="$(swift build "${BUILD_ARGS[@]}" --show-bin-path)/PalmierPro"
 SPARKLE_FW="$ROOT/.build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework"
 
@@ -61,6 +82,14 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$APP/Contents/Frameworks"
 cp "$BIN" "$APP/Contents/MacOS/PalmierPro"
 cp "$RESOURCES/Info.plist" "$APP/Contents/Info.plist"
+
+if [ "$PLATFORM" = "intel" ]; then
+  /usr/libexec/PlistBuddy -c "Set :LSMinimumSystemVersion 15.0" "$APP/Contents/Info.plist"
+  /usr/libexec/PlistBuddy -c "Delete :SUFeedURL" "$APP/Contents/Info.plist" 2>/dev/null || true
+  if [ -n "${INTEL_SPARKLE_FEED_URL:-}" ]; then
+    /usr/libexec/PlistBuddy -c "Add :SUFeedURL string $INTEL_SPARKLE_FEED_URL" "$APP/Contents/Info.plist"
+  fi
+fi
 
 if [ -n "$SENTRY_DSN" ]; then
   echo "==> Injecting SentryDSN into Info.plist"
@@ -83,7 +112,7 @@ fi
 inject_plist() {
   local key="$1" value="$2"
   if [ -z "$value" ]; then
-    echo "!! $key not set in $ENV_FILE — app will fatalError on launch" >&2
+    echo "!! $key not set in $ENV_FILE — related account features will be unavailable" >&2
     return
   fi
   /usr/libexec/PlistBuddy -c "Delete :$key" "$APP/Contents/Info.plist" 2>/dev/null || true
@@ -150,17 +179,19 @@ if ! ls "$RES_BUNDLE"/*.metallib >/dev/null 2>&1; then
 fi
 cp "$RES_BUNDLE"/*.metallib "$APP/Contents/Resources/"
 
-MLX_METALLIB="$ROOT/.build/$CONFIG/mlx.metallib"
-if [ ! -f "$MLX_METALLIB" ]; then
-  echo "==> Building MLX metallib ($CONFIG)"
-  BUILD_DIR="$ROOT/.build" "$ROOT/.build/checkouts/speech-swift/scripts/build_mlx_metallib.sh" "$CONFIG"
+if [ "$PLATFORM" != "intel" ]; then
+  MLX_METALLIB="$ROOT/.build/$CONFIG/mlx.metallib"
+  if [ ! -f "$MLX_METALLIB" ]; then
+    echo "==> Building MLX metallib ($CONFIG)"
+    BUILD_DIR="$ROOT/.build" "$ROOT/.build/checkouts/speech-swift/scripts/build_mlx_metallib.sh" "$CONFIG"
+  fi
+  if [ ! -f "$MLX_METALLIB" ]; then
+    echo "!! missing $MLX_METALLIB — on-device speech features (VAD, speaker ID) would die silently" >&2
+    exit 1
+  fi
+  mkdir -p "$APP/Contents/Resources/mlx-swift_Cmlx.bundle"
+  cp "$MLX_METALLIB" "$APP/Contents/Resources/mlx-swift_Cmlx.bundle/default.metallib"
 fi
-if [ ! -f "$MLX_METALLIB" ]; then
-  echo "!! missing $MLX_METALLIB — on-device speech features (VAD, speaker ID) would die silently" >&2
-  exit 1
-fi
-mkdir -p "$APP/Contents/Resources/mlx-swift_Cmlx.bundle"
-cp "$MLX_METALLIB" "$APP/Contents/Resources/mlx-swift_Cmlx.bundle/default.metallib"
 
 install_name_tool -add_rpath "@executable_path/../Frameworks" "$APP/Contents/MacOS/PalmierPro"
 touch "$APP"
@@ -173,7 +204,11 @@ if [ "$MODE" = "fast" ]; then
   exit 0
 fi
 
-DSYM="$ROOT/.build/PalmierPro.dSYM"
+if [ "$PLATFORM" = "intel" ]; then
+  DSYM="$ROOT/.build/PalmierPro-Intel.dSYM"
+else
+  DSYM="$ROOT/.build/PalmierPro.dSYM"
+fi
 echo "==> Generating dSYM"
 rm -rf "$DSYM"
 dsymutil "$APP/Contents/MacOS/PalmierPro" -o "$DSYM"

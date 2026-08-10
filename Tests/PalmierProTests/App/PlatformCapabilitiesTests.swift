@@ -16,6 +16,14 @@ struct PlatformCapabilitiesTests {
         #expect(capabilities.support(for: .visualSearch) == .requiresRuntimeValidation)
         #expect(capabilities.support(for: .metalRendering) == .requiresRuntimeValidation)
         #expect(capabilities.support(for: .hdrExport) == .requiresRuntimeValidation)
+        #expect(VideoCodec.availableCases(
+            capabilities: capabilities,
+            hdrRuntimeSupported: false
+        ) == [.h264, .h265, .prores])
+        #expect(VideoCodec.availableCases(
+            capabilities: capabilities,
+            hdrRuntimeSupported: true
+        ) == [.h264, .h265, .prores, .hdr])
     }
 
     @Test func intelMacOS15RejectsTahoeAndAppleSiliconFeatures() {

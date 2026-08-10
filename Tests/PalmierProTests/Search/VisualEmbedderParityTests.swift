@@ -8,14 +8,26 @@ import Testing
 /// Parity against Phase-0 golden vectors. Skips when models/siglip2/build artifacts are absent.
 @Suite("VisualEmbedder parity", .serialized)
 struct VisualEmbedderParityTests {
-    static let buildDir = URL(fileURLWithPath: #filePath)
-        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        .deletingLastPathComponent()
-        .appendingPathComponent("models/siglip2")
-        .appendingPathComponent(ProcessInfo.processInfo.environment["SIGLIP2_BUILD"] ?? "build")
-        .appendingPathComponent("siglip2-base-patch16-256")
+    static let buildDir: URL = {
+        if let runtimeDir = ProcessInfo.processInfo.environment["SIGLIP2_RUNTIME_DIR"] {
+            return URL(fileURLWithPath: runtimeDir, isDirectory: true)
+        }
+        return URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("models/siglip2")
+            .appendingPathComponent(ProcessInfo.processInfo.environment["SIGLIP2_BUILD"] ?? "build")
+            .appendingPathComponent("siglip2-base-patch16-256")
+    }()
+    static var modelArtifactsExist: Bool {
+        FileManager.default.fileExists(atPath: buildDir.appendingPathComponent("manifest.json").path)
+            && FileManager.default.fileExists(atPath: buildDir.appendingPathComponent("ImageEncoder.mlpackage").path)
+            && FileManager.default.fileExists(atPath: buildDir.appendingPathComponent("TextEncoder.mlpackage").path)
+            && FileManager.default.fileExists(atPath: buildDir.appendingPathComponent("tokenizer/tokenizer.json").path)
+    }
     static var artifactsExist: Bool {
-        FileManager.default.fileExists(atPath: buildDir.appendingPathComponent("fixtures.json").path)
+        modelArtifactsExist
+            && FileManager.default.fileExists(atPath: buildDir.appendingPathComponent("fixtures.json").path)
     }
 
     struct Fixtures: Codable {

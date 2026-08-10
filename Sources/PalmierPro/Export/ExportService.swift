@@ -415,6 +415,12 @@ final class ExportService {
         do {
             try checkCancellation()
             let renderSize = resolution.renderSize(for: CGSize(width: timeline.width, height: timeline.height))
+            guard await HDRVideoExporter.runtimeSupport(renderSize: renderSize).isAvailable else {
+                throw HDRVideoExporter.HDRExportError(
+                    reason: "HEVC Main10 encoding is unavailable on this Mac"
+                )
+            }
+            try checkCancellation()
             let result = try await CompositionBuilder.build(
                 timeline: timeline,
                 resolveURL: { resolver.resolveURL(for: $0) },
@@ -449,8 +455,11 @@ final class ExportService {
                 wasCancelled = true
                 Log.export.notice("hdr export cancelled", telemetry: "Export cancelled")
             } else {
-                self.error = Log.detail(error)
-                Log.export.error("hdr export failed: \(Log.detail(error))")
+                let detail = error is HDRVideoExporter.HDRExportError
+                    ? error.localizedDescription
+                    : Log.detail(error)
+                self.error = detail
+                Log.export.error("hdr export failed: \(detail)")
                 analytics.fail()
             }
         }

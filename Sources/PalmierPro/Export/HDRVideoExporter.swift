@@ -8,11 +8,18 @@ enum HDRVideoExporter {
     static let sdrWorkingSpace = CGColorSpace(name: CGColorSpace.itur_709)
         ?? CGColorSpaceCreateDeviceRGB()
 
-    enum Transfer { case hlg, pq }
+    enum Transfer: Sendable { case hlg, pq }
 
     struct HDRExportError: LocalizedError {
         let reason: String
         var errorDescription: String? { "HDR export failed: \(reason)" }
+    }
+
+    enum RuntimeSupport: Equatable, Sendable {
+        case available
+        case unavailable(String)
+
+        var isAvailable: Bool { self == .available }
     }
 
     // MARK: - Encode settings
@@ -43,6 +50,24 @@ enum HDRVideoExporter {
 
     static var readerVideoSettings: [String: Any] {
         [kCVPixelBufferPixelFormatTypeKey as String: pixelFormat]
+    }
+
+    @concurrent
+    static func runtimeSupport(
+        renderSize: CGSize = CGSize(width: 1920, height: 1080),
+        transfer: Transfer = .hlg
+    ) async -> RuntimeSupport {
+        let probeURL = FileIO.temporaryFileURL(pathExtension: "mov")
+        defer { try? FileManager.default.removeItem(at: probeURL) }
+        do {
+            let writer = try AVAssetWriter(outputURL: probeURL, fileType: .mov)
+            return writer.canApply(
+                outputSettings: videoWriterSettings(size: renderSize, transfer: transfer),
+                forMediaType: .video
+            ) ? .available : .unavailable("Unavailable on this Mac")
+        } catch {
+            return .unavailable("Unavailable on this Mac")
+        }
     }
 
     // MARK: - Export
@@ -83,9 +108,13 @@ enum HDRVideoExporter {
 
         try? FileManager.default.removeItem(at: outputURL)
         let writer = try AVAssetWriter(outputURL: outputURL, fileType: .mov)
+        let settings = videoWriterSettings(size: renderSize, transfer: transfer)
+        guard writer.canApply(outputSettings: settings, forMediaType: .video) else {
+            throw HDRExportError(reason: "HEVC Main10 encoding is unavailable on this Mac")
+        }
 
         let videoInput = AVAssetWriterInput(
-            mediaType: .video, outputSettings: videoWriterSettings(size: renderSize, transfer: transfer)
+            mediaType: .video, outputSettings: settings
         )
         videoInput.expectsMediaDataInRealTime = false
         guard writer.canAdd(videoInput) else { throw HDRExportError(reason: "cannot add video input") }

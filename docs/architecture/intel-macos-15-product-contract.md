@@ -48,7 +48,7 @@ The command first runs `scripts/check-intel-dependencies.sh`. The preflight vali
 
 `Vendor/convex-swift` pins the Swift 0.8.1 API and a Rust binary rebuilt from the matching `convex-mobile` revision. `Vendor/clerk-convex-swift` pins the Clerk bridge to the same local Convex module. `scripts/build-convex-intel.sh` is the reproducible artifact build entry point.
 
-The Intel debug and release application builds now compile with a macOS 15 deployment target. The compatibility decisions and verification evidence are recorded in the [Stage 2 result](intel-macos-15-stage-2.md).
+The Intel debug and release application builds now compile with a macOS 15 deployment target. The compatibility decisions are recorded in the [Stage 2 result](intel-macos-15-stage-2.md), and the native application/runtime evidence is recorded in the [Stage 3 result](intel-macos-15-stage-3.md).
 
 ## Completed capability gate
 
@@ -70,3 +70,15 @@ Stage 1 completed after:
 - the x86_64 production probe loads Palmier's public model catalog through the vendored client.
 
 Authenticated Palmier production operations require a runnable application, an interactive Clerk session, credits, and user-approved media. They are therefore a pre-release application-integration gate after the macOS 15 API stage, not a dependency-feasibility gate. Before an Intel release, an authenticated x86_64 query, subscription, mutation, action, upload, generation job, and cloud-transcription job must all succeed against the configured production backend.
+
+## Completed automated runtime gate
+
+Stage 3 completed automated runtime acceptance after:
+
+- debug and release `.app` bundles assembled as native `x86_64` applications with `minos 15.0`;
+- bundled resources, Sparkle architecture, code signature, launch stability, and MCP discovery passed package-level validation;
+- core editing infrastructure, persistence, export, Beat This, Metal kernels, and visual-search installation and inference passed on the target Intel Mac;
+- unsupported bundled-speech tools remained absent, while HDR gained a feature-owned runtime probe and crash-safe refusal path;
+- the full local suite passed with live paid-service diagnostics opt-in only.
+
+Manual UI behavior and authenticated production operations remain explicit pre-release acceptance gates described in the [Stage 3 result](intel-macos-15-stage-3.md).

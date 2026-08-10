@@ -30,12 +30,26 @@ The Intel port targets macOS 15 without bundled speech models. Its current compi
 ./scripts/build-intel.sh debug
 ```
 
-The macOS 15 API stage is complete. The command builds a native `x86_64` executable and rejects any result whose deployment target is newer than macOS 15.0.
+The macOS 15 API and automated runtime stages are complete. The command builds a native `x86_64` executable and rejects any result whose deployment target is newer than macOS 15.0.
 
 Run the Intel test suite with the same deployment target:
 
 ```bash
 swift test --triple x86_64-apple-macosx15.0
+```
+
+Assemble and smoke-test a native Intel application bundle:
+
+```bash
+./scripts/bundle.sh debug --intel
+./scripts/verify-intel-app.sh
+./scripts/smoke-intel-app.sh
+```
+
+Download the pinned Core ML archives, verify their checksums, and run isolated visual-search installation and inference tests:
+
+```bash
+./scripts/test-intel-visual-search.sh
 ```
 
 The native Convex artifact is checked in. Rebuilding it additionally requires Rustup and CMake:
@@ -45,7 +59,7 @@ brew install cmake
 ./scripts/build-convex-intel.sh
 ```
 
-See the [Intel product contract](docs/architecture/intel-macos-15-product-contract.md), [Stage 1 result](docs/architecture/intel-macos-15-stage-1.md), and [Stage 2 result](docs/architecture/intel-macos-15-stage-2.md).
+See the [Intel product contract](docs/architecture/intel-macos-15-product-contract.md), [Stage 1 result](docs/architecture/intel-macos-15-stage-1.md), [Stage 2 result](docs/architecture/intel-macos-15-stage-2.md), and [Stage 3 result](docs/architecture/intel-macos-15-stage-3.md).
 
 For a bundled debug build that launches the `.app` and streams OSLog:
 
@@ -57,6 +71,12 @@ For a bundled debug build that launches the `.app` and streams OSLog:
 
 ```bash
 swift test
+```
+
+Live GLM diagnostics are excluded from normal tests. Run them only with an isolated test credential and explicit opt-in:
+
+```bash
+PALMIER_RUN_LIVE_GLM_TESTS=1 GLM_TEST_API_KEY=... swift test --filter GLMNetworkDiagnosticTests
 ```
 
 ## Troubleshooting

@@ -67,6 +67,15 @@ enum VideoCodec: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
+    static func availableCases(
+        capabilities: PlatformCapabilities = .current,
+        hdrRuntimeSupported: Bool
+    ) -> [VideoCodec] {
+        allCases.filter { codec in
+            codec != .hdr || capabilities.canAttempt(.hdrExport) && hdrRuntimeSupported
+        }
+    }
+
     var containerLabel: String {
         switch self {
         case .h264, .h265: "MPEG-4 (.mp4)"
