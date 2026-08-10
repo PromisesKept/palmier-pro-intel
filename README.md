@@ -109,7 +109,7 @@ See [FAQ.md](FAQ.md) for more.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md)
 
-The Intel/macOS 15 port is in progress. Its platform and feature boundaries are defined in the [Intel macOS 15 product contract](docs/architecture/intel-macos-15-product-contract.md). Native Convex feasibility, the macOS 15 API migration, and automated runtime integration are complete; see the [Stage 1](docs/architecture/intel-macos-15-stage-1.md), [Stage 2](docs/architecture/intel-macos-15-stage-2.md), and [Stage 3](docs/architecture/intel-macos-15-stage-3.md) results. Intel debug and release application bundles now build, test, and launch natively; manual UI, authenticated production, signing, notarization, and distribution gates remain before a public Intel release.
+The Intel/macOS 15 port is in progress. Its platform and feature boundaries are defined in the [Intel macOS 15 product contract](docs/architecture/intel-macos-15-product-contract.md). Native Convex feasibility, the macOS 15 API migration, runtime integration, and the repository-owned Intel packaging implementation are available; see the [Stage 1](docs/architecture/intel-macos-15-stage-1.md), [Stage 2](docs/architecture/intel-macos-15-stage-2.md), [Stage 3](docs/architecture/intel-macos-15-stage-3.md), and [Stage 4](docs/architecture/intel-macos-15-stage-4.md) results. An editor-only Intel build requires no Palmier backend. Public distribution additionally requires the release operator's Developer ID, Apple notarization profile, and Sparkle signing key; Palmier Cloud remains optional.
 
 ## Community &amp; Support
 

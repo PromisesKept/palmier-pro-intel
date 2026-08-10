@@ -10,6 +10,7 @@ SWIFT_REVISION="125b71b2f8725931a5b0e8252f0799ef2adad120"
 RUST_TOOLCHAIN="1.93.0"
 TARGET="x86_64-apple-darwin"
 DEPLOYMENT_TARGET="15.0"
+REMAP_ROOT="/palmier-convex-build"
 
 if [ "$(uname -m)" != "x86_64" ]; then
   echo "error: the Convex Intel artifact must be built on an Intel Mac" >&2
@@ -27,10 +28,30 @@ rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --target "$TARGET"
 
 WORK_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/palmier-convex-intel.XXXXXX")"
 STAGE_ROOT="$(mktemp -d "$VENDOR_ROOT/.convex-intel-stage.XXXXXX")"
+BACKUP_ROOT="$(mktemp -d "$VENDOR_ROOT/.convex-intel-backup.XXXXXX")"
+INSTALL_COMMITTED=false
+FRAMEWORK_BACKED_UP=false
+CHECKSUM_BACKED_UP=false
+NEW_FRAMEWORK_INSTALLED=false
+NEW_CHECKSUM_INSTALLED=false
 cleanup() {
-  rm -rf "$WORK_ROOT" "$STAGE_ROOT"
+  if [ "$INSTALL_COMMITTED" = false ]; then
+    if [ "$NEW_FRAMEWORK_INSTALLED" = true ]; then
+      rm -rf "$DESTINATION"
+    fi
+    if [ "$NEW_CHECKSUM_INSTALLED" = true ]; then
+      rm -f "$VENDOR_ROOT/ARTIFACT.sha256"
+    fi
+    if [ "$FRAMEWORK_BACKED_UP" = true ]; then
+      mv "$BACKUP_ROOT/libconvexmobile-rs.xcframework" "$DESTINATION"
+    fi
+    if [ "$CHECKSUM_BACKED_UP" = true ]; then
+      mv "$BACKUP_ROOT/ARTIFACT.sha256" "$VENDOR_ROOT/ARTIFACT.sha256"
+    fi
+  fi
+  rm -rf "$WORK_ROOT" "$STAGE_ROOT" "$BACKUP_ROOT"
 }
-trap cleanup EXIT
+trap cleanup EXIT INT TERM
 
 SOURCE_ROOT="$WORK_ROOT/convex-mobile"
 TARGET_ROOT="$WORK_ROOT/target"
@@ -56,6 +77,7 @@ BUILD_ENV=(
   CMAKE_OSX_DEPLOYMENT_TARGET="$DEPLOYMENT_TARGET"
   CFLAGS="-mmacosx-version-min=$DEPLOYMENT_TARGET"
   CXXFLAGS="-mmacosx-version-min=$DEPLOYMENT_TARGET"
+  RUSTFLAGS="--remap-path-prefix=$WORK_ROOT=$REMAP_ROOT"
 )
 
 env "${BUILD_ENV[@]}" rustup run "$RUST_TOOLCHAIN" cargo build \
@@ -123,30 +145,18 @@ ARTIFACT_CHECKSUM="$(shasum -a 256 "$STAGED_LIBRARY" | awk '{print $1}')"
 printf '%s\n' "$ARTIFACT_CHECKSUM" > "$STAGE_ROOT/ARTIFACT.sha256"
 
 if [ -e "$DESTINATION" ]; then
-  mv "$DESTINATION" "$STAGE_ROOT/previous.xcframework"
+  mv "$DESTINATION" "$BACKUP_ROOT/libconvexmobile-rs.xcframework"
+  FRAMEWORK_BACKED_UP=true
 fi
 if [ -e "$VENDOR_ROOT/ARTIFACT.sha256" ]; then
-  mv "$VENDOR_ROOT/ARTIFACT.sha256" "$STAGE_ROOT/previous.sha256"
+  mv "$VENDOR_ROOT/ARTIFACT.sha256" "$BACKUP_ROOT/ARTIFACT.sha256"
+  CHECKSUM_BACKED_UP=true
 fi
-if ! mv "$STAGED_FRAMEWORK" "$DESTINATION"; then
-  if [ -e "$STAGE_ROOT/previous.xcframework" ]; then
-    mv "$STAGE_ROOT/previous.xcframework" "$DESTINATION"
-  fi
-  if [ -e "$STAGE_ROOT/previous.sha256" ]; then
-    mv "$STAGE_ROOT/previous.sha256" "$VENDOR_ROOT/ARTIFACT.sha256"
-  fi
-  exit 1
-fi
-if ! mv "$STAGE_ROOT/ARTIFACT.sha256" "$VENDOR_ROOT/ARTIFACT.sha256"; then
-  rm -rf "$DESTINATION"
-  if [ -e "$STAGE_ROOT/previous.xcframework" ]; then
-    mv "$STAGE_ROOT/previous.xcframework" "$DESTINATION"
-  fi
-  if [ -e "$STAGE_ROOT/previous.sha256" ]; then
-    mv "$STAGE_ROOT/previous.sha256" "$VENDOR_ROOT/ARTIFACT.sha256"
-  fi
-  exit 1
-fi
+mv "$STAGED_FRAMEWORK" "$DESTINATION"
+NEW_FRAMEWORK_INSTALLED=true
+mv "$STAGE_ROOT/ARTIFACT.sha256" "$VENDOR_ROOT/ARTIFACT.sha256"
+NEW_CHECKSUM_INSTALLED=true
+INSTALL_COMMITTED=true
 
 echo "ConvexMobile Intel artifact installed"
 echo "convex-mobile: $MOBILE_REVISION"

@@ -1,10 +1,10 @@
 # Intel macOS 15 Stage 3 Result
 
-Status: implementation and automated runtime acceptance complete on August 10, 2026. Manual UI and authenticated production acceptance remain user-owned gates.
+Status: implementation and automated runtime acceptance complete on August 10, 2026. Manual UI remains a user-owned distribution gate; authenticated Palmier Cloud acceptance applies only to builds that configure that service.
 
 ## Outcome
 
-Palmier Pro now has a reproducible native Intel application bundle, runtime validation for architecture-sensitive media features, and automated acceptance coverage for the core editor, project packages, Agent/MCP, export, Metal, Beat This, and visual search on macOS 15.7.7.
+Palmier Pro now has a repeatable native Intel application build path, runtime validation for architecture-sensitive media features, and automated acceptance coverage for the core editor, project packages, Agent/MCP, export, Metal, Beat This, and visual search on macOS 15.7.7.
 
 The tested release bundle is `.build/PalmierPro-Intel.app`. It contains only an `x86_64` executable with `minos 15.0`, the x86_64 Sparkle slice, every editor Metal library, the Beat This Core ML model, fonts, localization, images, and MCP resources. It does not contain BundledSpeech or MLX resources. The development artifact is ad-hoc signed; Developer ID signing, notarization, DMG production, and publishing remain the packaging stage.
 
@@ -65,7 +65,7 @@ Verification ran on an Intel Mac with macOS 15.7.7, Xcode 26.3, and Swift 6.2.4.
 | Core export, Beat This, persistence, package, undo, and Agent/MCP suites | 76 tests in 13 suites passed |
 | Visual index/search runtime | 3 tests passed against the hosted Core ML artifacts |
 | Production visual-model installation runtime | 1 test passed in an isolated home directory |
-| Full local suite with SigLIP runtime artifacts | 1,284 tests in 205 suites passed in 55.246 seconds |
+| Full local suite with SigLIP runtime artifacts | 1,284 tests in 205 suites passed; latest clean relink run completed in 6.734 seconds after build |
 | Live GLM diagnostics | Disabled by default and not part of local acceptance |
 
 The full local suite intentionally skipped four opt-in GLM network diagnostics, the Phase-0 parity test whose golden fixture vectors are not part of the hosted runtime archives, and the production installation runtime that requires a separate isolated home. Tokenizer goldens and visual index/search inference ran in the full suite; the production model installation passed separately through `scripts/test-intel-visual-search.sh`.
@@ -87,6 +87,6 @@ Expected result: no blank or clipped macOS 15 fallback surfaces, native keyboard
 
 ## External acceptance before release
 
-Authenticated Palmier production acceptance still requires the repository's backend configuration, a user-controlled Clerk session, credits, and approved test media. With those supplied by the account owner, validate an authenticated query, subscription, mutation, action, upload, generation job, and cloud-transcription job from the Intel application.
+An editor-only release may leave Palmier Cloud unconfigured; account, Palmier-hosted generation, and cloud transcription then remain unavailable without affecting editing or direct provider integrations. If a release configures Palmier Cloud, validate an authenticated query, subscription, mutation, action, upload, generation job, and cloud-transcription job with a user-controlled Clerk session, credits, and approved test media.
 
 The Intel distribution must then be signed with Developer ID, notarized, stapled into its own DMG, and published through an Intel-only Sparkle feed. `scripts/bundle.sh --intel --dist` refuses to proceed without `INTEL_SPARKLE_FEED_URL` so an Intel build cannot accidentally receive an Apple-silicon update.

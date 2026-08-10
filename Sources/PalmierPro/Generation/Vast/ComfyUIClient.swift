@@ -173,7 +173,7 @@ enum ComfyUIClient {
             let subfolder = (firstImage["subfolder"] as? String) ?? ""
             let type = (firstImage["type"] as? String) ?? "output"
 
-            var queryItems = [
+            let queryItems = [
                 URLQueryItem(name: "filename", value: filename),
                 URLQueryItem(name: "subfolder", value: subfolder),
                 URLQueryItem(name: "type", value: type)

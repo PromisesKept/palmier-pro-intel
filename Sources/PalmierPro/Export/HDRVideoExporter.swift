@@ -1,5 +1,6 @@
 import AVFoundation
 import CoreImage
+import Synchronization
 import VideoToolbox
 
 /// HEVC Main10 BT.2020 HLG/PQ export; `AVAssetExportSession` presets can't emit 10-bit HDR.
@@ -238,8 +239,8 @@ enum HDRVideoExporter {
     /// Drain one reader output into one writer input, honoring back-pressure.
     private static func pump(_ box: PumpBox, failure: FailureBox, onSeconds: (@Sendable (Double) -> Void)? = nil) async {
         let queue = DispatchQueue(label: "hdr.pump.\(box.input.mediaType.rawValue)")
+        let lastReported = Mutex(-1.0)
         await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
-            var lastReported = -1.0
             box.input.requestMediaDataWhenReady(on: queue) {
                 while box.input.isReadyForMoreMediaData {
                     guard let sample = box.output.copyNextSampleBuffer() else {
@@ -257,7 +258,12 @@ enum HDRVideoExporter {
                     }
                     if let onSeconds {
                         let secs = CMSampleBufferGetPresentationTimeStamp(sample).seconds
-                        if secs.isFinite, secs - lastReported >= 0.25 { lastReported = secs; onSeconds(secs) }
+                        let shouldReport = lastReported.withLock { lastReported in
+                            guard secs.isFinite, secs - lastReported >= 0.25 else { return false }
+                            lastReported = secs
+                            return true
+                        }
+                        if shouldReport { onSeconds(secs) }
                     }
                 }
             }
@@ -282,8 +288,8 @@ enum HDRVideoExporter {
     ) async {
         let queue = DispatchQueue(label: "hdr.pump.video.processed")
         let bounds = CGRect(origin: .zero, size: c.renderSize)
+        let lastReported = Mutex(-1.0)
         await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
-            var lastReported = -1.0
             c.input.requestMediaDataWhenReady(on: queue) {
                 while c.input.isReadyForMoreMediaData {
                     guard let sample = c.output.copyNextSampleBuffer(),
@@ -311,7 +317,12 @@ enum HDRVideoExporter {
                     }
                     if let onSeconds {
                         let secs = pts.seconds
-                        if secs.isFinite, secs - lastReported >= 0.25 { lastReported = secs; onSeconds(secs) }
+                        let shouldReport = lastReported.withLock { lastReported in
+                            guard secs.isFinite, secs - lastReported >= 0.25 else { return false }
+                            lastReported = secs
+                            return true
+                        }
+                        if shouldReport { onSeconds(secs) }
                     }
                 }
             }

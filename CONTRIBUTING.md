@@ -12,6 +12,8 @@ With AI coding, human reviews are the bottleneck. We don't have the bandwidth to
 - macOS 26+ for the current Apple-silicon application
 - macOS 15.7+ for Intel migration work
 - Xcode with the Swift 6.2 toolchain
+- Python 3.10+ for Intel release metadata
+- GitHub CLI for publishing releases
 
 ### Develop
 ```bash
@@ -46,6 +48,22 @@ Assemble and smoke-test a native Intel application bundle:
 ./scripts/smoke-intel-app.sh
 ```
 
+Build an ad-hoc DMG and test an installed copy in an isolated directory:
+
+```bash
+./scripts/bundle.sh release --intel --qa-dmg
+./scripts/smoke-intel-dmg.sh
+```
+
+The QA image is not a distributable artifact. An editor-only application does not need `.env.prod`, Clerk, or Convex. For a Developer ID release, copy the applicable signing, notarization, repository, and Sparkle values from `scripts/intel-release.env.example` into the ignored `.env.prod`, then run:
+
+```bash
+./scripts/check-intel-release.sh --profile publish --online
+./scripts/release-intel.sh 0.7.0
+```
+
+The release command uses the separate `appcast-intel.xml`, `intel-vX.Y.Z` tags, and `PalmierPro-Intel.dmg`. It requires manual Intel editor UI acceptance. Palmier Cloud values are optional; when supplied, all three values and the separate authenticated cloud acceptance confirmation are required.
+
 Download the pinned Core ML archives, verify their checksums, and run isolated visual-search installation and inference tests:
 
 ```bash
@@ -59,7 +77,7 @@ brew install cmake
 ./scripts/build-convex-intel.sh
 ```
 
-See the [Intel product contract](docs/architecture/intel-macos-15-product-contract.md), [Stage 1 result](docs/architecture/intel-macos-15-stage-1.md), [Stage 2 result](docs/architecture/intel-macos-15-stage-2.md), and [Stage 3 result](docs/architecture/intel-macos-15-stage-3.md).
+See the [Intel product contract](docs/architecture/intel-macos-15-product-contract.md), [Stage 1 result](docs/architecture/intel-macos-15-stage-1.md), [Stage 2 result](docs/architecture/intel-macos-15-stage-2.md), [Stage 3 result](docs/architecture/intel-macos-15-stage-3.md), and [Stage 4 result](docs/architecture/intel-macos-15-stage-4.md).
 
 For a bundled debug build that launches the `.app` and streams OSLog:
 

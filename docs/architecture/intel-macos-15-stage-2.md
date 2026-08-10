@@ -32,7 +32,7 @@ Verification ran on an Intel Mac with macOS 15.7.7, Xcode 26.3, and Swift 6.2.4.
 | Intel dependency preflight | Passed |
 | Focused capability, transcription, composition, preprocessing, export, and cancellation tests | Passed |
 | Export compatibility tests with Thread Sanitizer | 2 tests passed with no data-race diagnostics |
-| Full `swift test --triple x86_64-apple-macosx15.0 -j 4` | 1,280 tests in 202 suites passed |
+| Full `swift test --triple x86_64-apple-macosx15.0 -j 4` | 1,284 tests in 205 suites passed |
 | Debug application launch | Reached normal application startup and MCP service initialization on macOS 15.7.7 |
 | Debug application Mach-O | `x86_64`, `minos 15.0` |
 | Release application Mach-O | `x86_64`, `minos 15.0` |
@@ -40,7 +40,7 @@ Verification ran on an Intel Mac with macOS 15.7.7, Xcode 26.3, and Swift 6.2.4.
 | Production frameworks | Sentry and Sparkle contain `x86_64` slices |
 | SwiftPM resources | Fonts, localization, images, model metadata, MCP bundle, and all Metal libraries are present |
 
-The full suite still emits pre-existing compiler warnings in HDR export, MCP coordination, test macros, and ComfyUI code. The Intel AVFoundation compatibility branch additionally emits expected deprecation warnings described above. No warning is treated as successful runtime verification.
+The Intel AVFoundation compatibility branch emits the expected deprecation warnings described above. The audited HDR progress callbacks, MCP coordination, ComfyUI request construction, and affected test macros compile without their previous concurrency or unused-result warnings.
 
 ## Manual runtime handoff
 

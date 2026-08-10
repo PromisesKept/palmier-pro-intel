@@ -1780,7 +1780,9 @@ struct ToolExecutorClipTests {
         #expect(clip?["volumeDb"] as? Double == -6)
         #expect(clip?["speed"] as? Double == 2.0)
         #expect(clip?["keyframes"] == nil)
-        #expect(((json?["notes"] as? [String])?.first ?? "").contains("cleared existing keyframes"))
+        let reportsClearedKeyframes = ((json?["notes"] as? [String])?.first ?? "")
+            .contains("cleared existing keyframes")
+        #expect(reportsClearedKeyframes)
     }
 
     @Test func applyColorEchoesGradeAndRoundTrips() async throws {

@@ -6,7 +6,7 @@ Status: complete on August 10, 2026.
 
 Convex is feasible on Intel macOS 15. Palmier Pro now owns a pinned, reproducible native `x86_64` Convex build instead of depending on the upstream arm64-only XCFramework. Clerk authentication and the application resolve the same local `ConvexMobile` module.
 
-No Convex or Clerk dependency blocks the macOS 15 API migration. The application target compiles and links as `x86_64`, but still carries `minos 26.0` from the root package platform. `scripts/build-intel.sh` rejects that executable so a successful compile cannot be mistaken for a macOS 15-runnable build.
+No Convex or Clerk dependency blocks the macOS 15 API migration. At the Stage 1 exit point, the application still carried `minos 26.0` from the root package platform, and `scripts/build-intel.sh` correctly rejected it. Stage 2 subsequently lowered the application and test bundles to `minos 15.0`.
 
 ## Pinned inputs
 
@@ -19,15 +19,15 @@ No Convex or Clerk dependency blocks the macOS 15 API migration. The application
 | Rust target | `x86_64-apple-darwin` |
 | Deployment target | macOS 15.0 |
 
-The checked-in static library checksum is stored in `Vendor/convex-swift/ARTIFACT.sha256`. The dependency preflight verifies the checksum, XCFramework metadata, architecture, and every archive member's deployment target before an Intel build.
+The checked-in static library checksum is stored in `Vendor/convex-swift/ARTIFACT.sha256`. The build remaps its temporary root out of Rust debug metadata so identical pinned inputs produce the same archive checksum. The dependency preflight verifies the checksum, XCFramework metadata, architecture, and every archive member's deployment target before an Intel build.
 
-## Verification evidence
+## Stage 1 exit verification evidence
 
 The following checks passed on an Intel Mac running macOS 15.7.7 with Xcode 26.3 and Swift 6.2.4:
 
 | Check | Result |
 | --- | --- |
-| `scripts/build-convex-intel.sh` from a clean temporary clone | Passed; regenerated and atomically installed the artifact |
+| `scripts/build-convex-intel.sh` from clean temporary clones | Passed three times after path remapping; each produced SHA-256 `b045921aafbdc8a56e61aea4d42d6c792d846d54cc1d9f1f9138781e79d8b243` and installed through a staged, rollback-safe replacement |
 | `scripts/check-intel-dependencies.sh` | Passed |
 | Convex unit suite | 21 passed |
 | Convex live network integration suite | 11 passed |
@@ -51,4 +51,4 @@ The Intel compile also exposed and fixed a missing return in the optional MLX tr
 
 Authenticated upload, generation, and cloud transcription are not safe dependency probes: they require interactive Clerk login, consume account resources, create production records, and may spend credits. They will be verified after the app is runnable on macOS 15, with a user-approved test account and media fixture.
 
-The next stage can start now. Its first hard gate is changing the root deployment target to macOS 15 and replacing or guarding every macOS 26-only API until the application and test bundles both report `minos 15.0`.
+Stage 2 subsequently changed the root deployment target, isolated the macOS 26 APIs, and verified that both application and test bundles report `minos 15.0`.

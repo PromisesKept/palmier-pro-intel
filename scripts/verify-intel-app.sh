@@ -27,11 +27,42 @@ MIN_OS="$(xcrun vtool -show-build "$BIN" | awk '/  minos / { print $2; exit }')"
 PLIST_MIN_OS="$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$PLIST")"
 [ "$PLIST_MIN_OS" = "15.0" ] || fail "Info.plist minimum system is '$PLIST_MIN_OS', expected 15.0"
 
-if FEED_URL="$(/usr/libexec/PlistBuddy -c 'Print :SUFeedURL' "$PLIST" 2>/dev/null)"; then
+EXPECTED_BUNDLE_IDENTIFIER="${INTEL_BUNDLE_IDENTIFIER:-}"
+BUNDLE_IDENTIFIER="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$PLIST")"
+if [ -n "$EXPECTED_BUNDLE_IDENTIFIER" ] && [ "$BUNDLE_IDENTIFIER" != "$EXPECTED_BUNDLE_IDENTIFIER" ]; then
+  fail "bundle identifier is '$BUNDLE_IDENTIFIER', expected '$EXPECTED_BUNDLE_IDENTIFIER'"
+fi
+
+FEED_URL="$(/usr/libexec/PlistBuddy -c 'Print :SUFeedURL' "$PLIST" 2>/dev/null || true)"
+PUBLIC_KEY="$(/usr/libexec/PlistBuddy -c 'Print :SUPublicEDKey' "$PLIST" 2>/dev/null || true)"
+if [ -n "$FEED_URL" ] || [ -n "$PUBLIC_KEY" ]; then
+  [ -n "$FEED_URL" ] || fail "Intel app has a Sparkle public key without a feed URL"
+  [ -n "$PUBLIC_KEY" ] || fail "Intel app has a Sparkle feed URL without a public key"
   case "$FEED_URL" in
-    *intel*) ;;
+    https://*intel*) ;;
+    https://*Intel*) ;;
     *) fail "Intel app points at a non-Intel Sparkle feed" ;;
   esac
+  if ! python3 - "$PUBLIC_KEY" <<'PY'
+import base64
+import binascii
+import sys
+
+try:
+    key = base64.b64decode(sys.argv[1], validate=True)
+except (binascii.Error, ValueError):
+    raise SystemExit(1)
+raise SystemExit(0 if len(key) == 32 else 1)
+PY
+  then
+    fail "Intel app has an invalid Sparkle Ed25519 public key"
+  fi
+fi
+if [ -n "${INTEL_SPARKLE_FEED_URL:-}" ] && [ "$FEED_URL" != "$INTEL_SPARKLE_FEED_URL" ]; then
+  fail "Sparkle feed URL does not match INTEL_SPARKLE_FEED_URL"
+fi
+if [ -n "${INTEL_SPARKLE_PUBLIC_ED_KEY:-}" ] && [ "$PUBLIC_KEY" != "$INTEL_SPARKLE_PUBLIC_ED_KEY" ]; then
+  fail "Sparkle public key does not match INTEL_SPARKLE_PUBLIC_ED_KEY"
 fi
 
 [ ! -e "$RESOURCES/mlx-swift_Cmlx.bundle" ] || fail "Intel app contains forbidden bundled MLX resources"
@@ -56,5 +87,6 @@ codesign --verify --deep --strict --verbose=2 "$APP" >/dev/null 2>&1 || fail "co
 echo "Intel app validation passed"
 echo "  app: $APP"
 echo "  executable: x86_64, minos 15.0"
+echo "  bundle identifier: $BUNDLE_IDENTIFIER"
 echo "  Metal libraries: $BUNDLED_METAL_COUNT"
 echo "  bundled speech: absent"

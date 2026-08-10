@@ -20,14 +20,15 @@ struct VideoProjectWriteUnblockTests {
 
     @Test func offMainWriteWithoutSnapshotThrowsButStillUnblocks() async {
         let doc = await MainActor.run { UnblockCountingProject() }
+        let typeIdentifier = await MainActor.run { VideoProject.typeIdentifier }
         let url = temporaryBundleURL()
         defer { try? FileManager.default.removeItem(at: url) }
 
         // The racing-save shape: a second save's write() lands off-main after the
         // first write() consumed the shared snapshot.
-        await Task.detached {
+        _ = await Task.detached {
             #expect(throws: CocoaError.self) {
-                try doc.write(to: url, ofType: VideoProject.typeIdentifier)
+                try doc.write(to: url, ofType: typeIdentifier)
             }
         }.value
 

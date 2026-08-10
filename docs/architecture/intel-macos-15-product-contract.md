@@ -69,7 +69,7 @@ Stage 1 completed after:
 - the upstream x86_64 unit and live integration suites pass, including subscription, mutation, action, authentication bridging, cancellation, and WebSocket state;
 - the x86_64 production probe loads Palmier's public model catalog through the vendored client.
 
-Authenticated Palmier production operations require a runnable application, an interactive Clerk session, credits, and user-approved media. They are therefore a pre-release application-integration gate after the macOS 15 API stage, not a dependency-feasibility gate. Before an Intel release, an authenticated x86_64 query, subscription, mutation, action, upload, generation job, and cloud-transcription job must all succeed against the configured production backend.
+Authenticated Palmier production operations require a runnable application, an interactive Clerk session, credits, and user-approved media. They are an application-integration gate only for a release that configures Palmier Cloud, not a dependency-feasibility gate or a requirement for an editor-only release. Before distributing a Cloud-enabled Intel build, an authenticated x86_64 query, subscription, mutation, action, upload, generation job, and cloud-transcription job must all succeed against that configured backend.
 
 ## Completed automated runtime gate
 
@@ -81,4 +81,18 @@ Stage 3 completed automated runtime acceptance after:
 - unsupported bundled-speech tools remained absent, while HDR gained a feature-owned runtime probe and crash-safe refusal path;
 - the full local suite passed with live paid-service diagnostics opt-in only.
 
-Manual UI behavior and authenticated production operations remain explicit pre-release acceptance gates described in the [Stage 3 result](intel-macos-15-stage-3.md).
+Manual UI behavior remains an explicit pre-release acceptance gate. Authenticated production operations are additionally required only when Palmier Cloud is configured, as described in the [Stage 3 result](intel-macos-15-stage-3.md).
+
+## Packaging implementation gate
+
+Stage 4 owns the repository packaging and release implementation. Its acceptance criteria are:
+
+- a release `x86_64` application was installed from an ad-hoc Intel DMG and passed bundle, launch, and MCP discovery acceptance;
+- Intel artifacts, tags, and Sparkle metadata were separated from the Apple-silicon release channel;
+- the Intel bundle stopped inheriting the original application's Sparkle public key and requires a matching fork-owned public/private key pair for distribution;
+- sign, distribution, and publication preflights require only the inputs used by their respective operations;
+- editor-only builds accept an entirely absent Palmier Cloud configuration, while partial Cloud configuration is rejected;
+- publication verifies the exact public repository/feed mapping and can resume safely after a partial tag, release, or branch-push failure;
+- the production validator requires Developer ID, hardened runtime, two stapled notarization tickets, Gatekeeper acceptance, exact architecture, macOS 15.0, and the configured Intel feed identity.
+
+The repository cannot manufacture or assume control of a Developer ID certificate, Apple notary profile, or Sparkle private key. Consequently, the final signed/notarized artifact and public feed publication remain external release-operator operations. Palmier Cloud is a separate optional product capability, not a signing credential or packaging prerequisite. The exact readiness state and commands are recorded in the [Stage 4 result](intel-macos-15-stage-4.md).

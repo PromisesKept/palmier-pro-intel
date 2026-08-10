@@ -8,6 +8,7 @@ LOG_FILE="$(mktemp "${TMPDIR:-/tmp}/palmier-intel-smoke.XXXXXX")"
 HEADER_FILE="$(mktemp "${TMPDIR:-/tmp}/palmier-intel-mcp-headers.XXXXXX")"
 BODY_FILE="$(mktemp "${TMPDIR:-/tmp}/palmier-intel-mcp-body.XXXXXX")"
 LIST_BODY_FILE="$(mktemp "${TMPDIR:-/tmp}/palmier-intel-mcp-list.XXXXXX")"
+TEST_HOME="$(mktemp -d "${TMPDIR:-/tmp}/palmier-intel-smoke-home.XXXXXX")"
 APP_PID=""
 
 cleanup() {
@@ -16,6 +17,7 @@ cleanup() {
     wait "$APP_PID" 2>/dev/null || true
   fi
   rm -f "$LOG_FILE" "$HEADER_FILE" "$BODY_FILE" "$LIST_BODY_FILE"
+  rm -rf "$TEST_HOME"
 }
 trap cleanup EXIT INT TERM
 
@@ -26,7 +28,9 @@ if lsof -nP -iTCP:19789 -sTCP:LISTEN >/dev/null 2>&1; then
   exit 1
 fi
 
-"$BIN" >"$LOG_FILE" 2>&1 &
+CFFIXED_USER_HOME="$TEST_HOME" \
+PALMIER_TEST_HOME="$TEST_HOME" \
+  "$BIN" >"$LOG_FILE" 2>&1 &
 APP_PID=$!
 
 READY=false
