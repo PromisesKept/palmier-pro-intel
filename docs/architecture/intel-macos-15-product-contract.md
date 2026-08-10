@@ -44,9 +44,11 @@ An unavailable Agent tool is omitted from discovery and refused if a stale clien
 
 `scripts/build-intel.sh` is the canonical Intel compile command. It always targets `x86_64-apple-macosx15.0` and never enables `BundledSpeech`.
 
-The command first runs `scripts/check-intel-dependencies.sh`. The preflight must reject any resolved Convex XCFramework that lacks a macOS x86_64 slice.
+The command first runs `scripts/check-intel-dependencies.sh`. The preflight validates the vendored Convex checksum, macOS x86_64 slice, and deployment target.
 
-The command is expected to remain blocked until the next migration stages provide an x86_64 Convex binary and remove macOS 26 API usage. Those are migration blockers, not exceptions to this contract.
+`Vendor/convex-swift` pins the Swift 0.8.1 API and a Rust binary rebuilt from the matching `convex-mobile` revision. `Vendor/clerk-convex-swift` pins the Clerk bridge to the same local Convex module. `scripts/build-convex-intel.sh` is the reproducible artifact build entry point.
+
+The Intel application build remains blocked until the next migration stage removes macOS 26 API usage. That is a migration blocker, not an exception to this contract.
 
 ## Next-stage gate
 
@@ -58,4 +60,13 @@ The Convex feasibility stage may begin when:
 - background ML work does not start when its platform capability is unavailable;
 - the Intel build command and its expected current blockers are documented.
 
-The Convex stage completes only after an authenticated x86_64 query, subscription, mutation, action, upload, model-catalog load, generation job, and cloud-transcription job succeed against the pinned backend revision.
+## Convex feasibility gate
+
+The Convex feasibility stage completes when:
+
+- the pinned Convex Swift API and matching Rust core build reproducibly for `x86_64-apple-darwin` with a macOS 15 deployment target;
+- the vendored Clerk bridge and Palmier target compile against that single Convex module;
+- the upstream x86_64 unit and live integration suites pass, including subscription, mutation, action, authentication bridging, cancellation, and WebSocket state;
+- the x86_64 production probe loads Palmier's public model catalog through the vendored client.
+
+Authenticated Palmier production operations require a runnable application, an interactive Clerk session, credits, and user-approved media. They are therefore a pre-release application-integration gate after the macOS 15 API stage, not a dependency-feasibility gate. Before an Intel release, an authenticated x86_64 query, subscription, mutation, action, upload, generation job, and cloud-transcription job must all succeed against the configured production backend.

@@ -109,7 +109,7 @@ See [FAQ.md](FAQ.md) for more.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md)
 
-The Intel/macOS 15 port is in progress. Its platform and feature boundaries are defined in the [Intel macOS 15 product contract](docs/architecture/intel-macos-15-product-contract.md); the current release remains Apple-silicon/macOS 26 only.
+The Intel/macOS 15 port is in progress. Its platform and feature boundaries are defined in the [Intel macOS 15 product contract](docs/architecture/intel-macos-15-product-contract.md). Native Convex feasibility is complete; see the [Stage 1 result](docs/architecture/intel-macos-15-stage-1.md). The current release remains Apple-silicon/macOS 26 only.
 
 ## Community &amp; Support
 

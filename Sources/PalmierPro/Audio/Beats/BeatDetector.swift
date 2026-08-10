@@ -232,7 +232,11 @@ final class BeatDetector: @unchecked Sendable {
     private static func floats(_ array: MLMultiArray) -> [Float] {
         switch array.dataType {
         case .float16:
-            return array.withUnsafeBufferPointer(ofType: Float16.self) { $0.map(Float.init) }
+            let buffer = UnsafeBufferPointer(
+                start: array.dataPointer.assumingMemoryBound(to: UInt16.self),
+                count: array.count
+            )
+            return buffer.map(IEEE754Binary16.decode)
         case .float32:
             return array.withUnsafeBufferPointer(ofType: Float.self) { Array($0) }
         default:

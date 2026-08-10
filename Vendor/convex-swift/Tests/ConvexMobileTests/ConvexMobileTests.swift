@@ -1,0 +1,616 @@
+import XCTest
+
+@testable import ConvexMobile
+@testable import UniFFI
+
+final class ConvexMobileTests: XCTestCase {
+  func testSubscribeResult() async throws {
+    let expectation = self.expectation(description: "subscribe")
+    var error: ClientError?
+    var result: Message?
+    let client = ConvexMobile.ConvexClient(ffiClient: FakeMobileConvexClient())
+
+    let cancellationHandle = client.subscribe(to: "foo").sink(
+      receiveCompletion: { completion in
+        switch completion {
+        case .finished:
+          break
+        case .failure(let clientError):
+          error = clientError
+          break
+        }
+      },
+      receiveValue: { (value: Message) in
+        result = value
+        expectation.fulfill()
+      })
+
+    await fulfillment(of: [expectation], timeout: 10)
+
+    XCTAssertEqual(result!.id, "the_id")
+    XCTAssertEqual(result!.val, 42)
+    XCTAssertNil(error)
+  }
+
+  func testSubscribeCanTrimDupeVals() async throws {
+    let receivedSomething = self.expectation(description: "subscribe")
+    let donePublishing = self.expectation(description: "done_publishing")
+    var error: ClientError?
+    var result: [Message] = []
+    let client = ConvexMobile.ConvexClient(
+      ffiClient: FakeMobileConvexClient(resultPublished: donePublishing))
+
+    let cancellationHandle = client.subscribe(to: "dupeVals")
+      .removeDuplicates()
+      .sink(
+        receiveCompletion: { completion in
+          switch completion {
+          case .finished:
+            break
+          case .failure(let clientError):
+            error = clientError
+            break
+          }
+        },
+        receiveValue: { (value: Message) in
+          result.append(value)
+          if result.count == 1 {
+            receivedSomething.fulfill()
+          }
+        })
+
+    await fulfillment(of: [donePublishing, receivedSomething], timeout: 10)
+
+    XCTAssertEqual(result.count, 1)
+    XCTAssertNil(error)
+  }
+
+  func testSubscribeOptionalResultWithPresentVal() async throws {
+    let expectation = self.expectation(description: "subscribe")
+    var error: ClientError?
+    var result: MessageWithOptionalVal?
+    let client = ConvexMobile.ConvexClient(ffiClient: FakeMobileConvexClient())
+
+    let cancellationHandle = client.subscribe(to: "foo").sink(
+      receiveCompletion: { completion in
+        switch completion {
+        case .finished:
+          break
+        case .failure(let clientError):
+          error = clientError
+          break
+        }
+      },
+      receiveValue: { (value: MessageWithOptionalVal?) in
+        result = value
+        expectation.fulfill()
+      })
+
+    await fulfillment(of: [expectation], timeout: 10)
+
+    XCTAssertEqual(result!.id, "the_id")
+    XCTAssertEqual(result!.val, 42)
+    XCTAssertNil(error)
+  }
+
+  func testSubscribeOptionalResultWithNullVal() async throws {
+    let expectation = self.expectation(description: "subscribe")
+    var error: ClientError?
+    var result: MessageWithOptionalVal?
+    let client = ConvexMobile.ConvexClient(ffiClient: FakeMobileConvexClient())
+
+    let cancellationHandle = client.subscribe(to: "nullVal").sink(
+      receiveCompletion: { completion in
+        switch completion {
+        case .finished:
+          break
+        case .failure(let clientError):
+          error = clientError
+          break
+        }
+      },
+      receiveValue: { (value: MessageWithOptionalVal?) in
+        result = value
+        expectation.fulfill()
+      })
+
+    await fulfillment(of: [expectation], timeout: 10)
+
+    XCTAssertEqual(result!.id, "the_id")
+    XCTAssertEqual(result!.val, nil)
+    XCTAssertNil(error)
+  }
+
+  func testSubscribeOptionalResultWithMissingVal() async throws {
+    let expectation = self.expectation(description: "subscribe")
+    var error: ClientError?
+    var result: MessageWithOptionalVal?
+    let client = ConvexMobile.ConvexClient(ffiClient: FakeMobileConvexClient())
+
+    let cancellationHandle = client.subscribe(to: "missingVal").sink(
+      receiveCompletion: { completion in
+        switch completion {
+        case .finished:
+          break
+        case .failure(let clientError):
+          error = clientError
+          break
+        }
+      },
+      receiveValue: { (value: MessageWithOptionalVal?) in
+        result = value
+        expectation.fulfill()
+      })
+
+    await fulfillment(of: [expectation], timeout: 10)
+
+    XCTAssertEqual(result!.id, "the_id")
+    XCTAssertEqual(result!.val, nil)
+    XCTAssertNil(error)
+  }
+
+  func testMissingSubscribeArgs() async throws {
+    let expectation = self.expectation(description: "subscribe")
+    let fakeFfiClient = FakeMobileConvexClient()
+    let client = ConvexMobile.ConvexClient(ffiClient: fakeFfiClient)
+
+    let cancellationHandle = try client.subscribe(to: "foo").sink(
+      receiveCompletion: { completion in
+        switch completion {
+        case .finished:
+          break
+        case .failure:
+          break
+        }
+      },
+      receiveValue: { (value: Message) in
+        expectation.fulfill()
+      })
+
+    await fulfillment(of: [expectation], timeout: 10)
+
+    XCTAssertEqual(fakeFfiClient.subscriptionArgs, [:])
+  }
+
+  func testPopulatedSubscribeArgs() async throws {
+    let expectation = self.expectation(description: "subscribe")
+    let fakeFfiClient = FakeMobileConvexClient()
+    let client = ConvexMobile.ConvexClient(ffiClient: fakeFfiClient)
+
+    let cancellationHandle = client.subscribe(
+      to: "foo",
+      with: [
+        "aString": "bar", "aDouble": 42.0, "anInt": 42, "aNil": nil,
+        "aDict": ["sub1": 1.0, "nested": ["ohmy": true]], "aList": [true, false, true, nil],
+      ]
+    ).sink(
+      receiveCompletion: { completion in
+        switch completion {
+        case .finished:
+          break
+        case .failure:
+          break
+        }
+      }) {
+        (value: Message) in
+        expectation.fulfill()
+      }
+
+    await fulfillment(of: [expectation], timeout: 10)
+
+    XCTAssertEqual(fakeFfiClient.subscriptionArgs["aString"], "\"bar\"")
+    XCTAssertEqual(fakeFfiClient.subscriptionArgs["aDouble"], "42")
+    XCTAssertEqual(fakeFfiClient.subscriptionArgs["anInt"], "{\"$integer\":\"KgAAAAAAAAA=\"}")
+    XCTAssertEqual(fakeFfiClient.subscriptionArgs["aNil"], "null")
+    XCTAssertEqual(
+      fakeFfiClient.subscriptionArgs["aDict"], "{\"nested\":{\"ohmy\":true},\"sub1\":1}")
+    XCTAssertEqual(fakeFfiClient.subscriptionArgs["aList"], "[true,false,true,null]")
+
+  }
+
+  func testSubscribeCancellation() async throws {
+    let expectation = self.expectation(description: "subscribe")
+    var error: ClientError?
+    let ffiClient = FakeMobileConvexClient()
+    let client = ConvexMobile.ConvexClient(ffiClient: ffiClient)
+
+    let cancellationHandle = client.subscribe(to: "foo").sink(
+      receiveCompletion: { completion in
+        switch completion {
+        case .finished:
+          break
+        case .failure(let clientError):
+          error = clientError
+          break
+        }
+      },
+      receiveValue: { (value: Message) in
+        expectation.fulfill()
+      })
+
+    await fulfillment(of: [expectation], timeout: 10)
+    cancellationHandle.cancel()
+
+    XCTAssertEqual(ffiClient.cancellationCount, 1)
+    XCTAssertNil(error)
+  }
+
+  func testMutationRoundTrip() async throws {
+    let fakeFfiClient = FakeMobileConvexClient()
+    let client = ConvexMobile.ConvexClient(ffiClient: fakeFfiClient)
+
+    let message: Message = try await client.mutation("foo", with: ["anInt": 101])
+
+    XCTAssertEqual(message.id, "the_id")
+    XCTAssertEqual(message.val, 101)
+  }
+
+  func testVoidMutation() async throws {
+    let fakeFfiClient = FakeMobileConvexClient()
+    let client = ConvexMobile.ConvexClient(ffiClient: fakeFfiClient)
+
+    try await client.mutation("nullResult")
+
+    XCTAssertEqual(fakeFfiClient.mutationCalls, ["nullResult"])
+  }
+
+  func testActionRoundTrip() async throws {
+    let fakeFfiClient = FakeMobileConvexClient()
+    let client = ConvexMobile.ConvexClient(ffiClient: fakeFfiClient)
+
+    let message: Message = try await client.action("foo", with: ["anInt": Int.max])
+
+    XCTAssertEqual(message.id, "the_id")
+    XCTAssertEqual(message.val, Int.max)
+  }
+
+  func testVoidAction() async throws {
+    let fakeFfiClient = FakeMobileConvexClient()
+    let client = ConvexMobile.ConvexClient(ffiClient: fakeFfiClient)
+
+    try await client.action("nullResult")
+
+    XCTAssertEqual(fakeFfiClient.actionCalls, ["nullResult"])
+  }
+
+  func testMutationTypeMismatchThrows() async throws {
+    let client = ConvexMobile.ConvexClient(ffiClient: FakeMobileConvexClient())
+
+    do {
+      let _: Message = try await client.mutation("typeMismatch")
+      XCTFail("Expected a DecodingError to be thrown")
+    } catch is DecodingError {
+      // Expected: decoding "just a plain string" into Message fails gracefully
+    } catch {
+      XCTFail("Expected DecodingError but got \(type(of: error)): \(error)")
+    }
+  }
+
+  func testSubscribeTypeMismatchSendsError() async throws {
+    let expectation = self.expectation(description: "subscribe error")
+    var receivedError: ClientError?
+    let client = ConvexMobile.ConvexClient(ffiClient: FakeMobileConvexClient())
+
+    let cancellationHandle = client.subscribe(to: "typeMismatch").sink(
+      receiveCompletion: { completion in
+        switch completion {
+        case .finished:
+          break
+        case .failure(let clientError):
+          receivedError = clientError
+          expectation.fulfill()
+        }
+      },
+      receiveValue: { (value: Message) in
+        XCTFail("Should not receive a value for a type mismatch")
+      })
+
+    await fulfillment(of: [expectation], timeout: 10)
+
+    if case .InternalError = receivedError! {
+      // Expected: decoding error surfaced as InternalError
+    } else {
+      XCTFail("Expected InternalError but got \(receivedError!)")
+    }
+  }
+
+  func testLoginSetsAuthCallbackOnFfiClient() async throws {
+    let fakeFfiClient = FakeMobileConvexClient()
+    let client = ConvexMobile.ConvexClientWithAuth(
+      ffiClient: fakeFfiClient, authProvider: FakeAuthProvider())
+
+    let result = await client.login()
+
+    XCTAssertEqual(try result.get(), FakeAuthProvider.CREDENTIALS)
+    // The callback provider should have been set
+    XCTAssertNotNil(fakeFfiClient.authProvider)
+    // Fetching the token from the provider should return the extracted token
+    let token = try await fakeFfiClient.authProvider?.fetchToken(forceRefresh: false)
+    XCTAssertEqual(token, "extracted: \(FakeAuthProvider.CREDENTIALS)")
+  }
+
+  func testLoginFromCacheSetsAuthCallbackOnFfiClient() async throws {
+    let fakeFfiClient = FakeMobileConvexClient()
+    let client = ConvexMobile.ConvexClientWithAuth(
+      ffiClient: fakeFfiClient, authProvider: FakeAuthProvider())
+
+    let result = await client.loginFromCache()
+
+    XCTAssertEqual(try result.get(), FakeAuthProvider.CREDENTIALS)
+    XCTAssertNotNil(fakeFfiClient.authProvider)
+    let token = try await fakeFfiClient.authProvider?.fetchToken(forceRefresh: false)
+    XCTAssertEqual(token, "extracted: \(FakeAuthProvider.CREDENTIALS)")
+  }
+
+  func testLogoutClearsAuthCallbackOnFfiClient() async throws {
+    let fakeFfiClient = FakeMobileConvexClient()
+    let client = ConvexMobile.ConvexClientWithAuth(
+      ffiClient: fakeFfiClient, authProvider: FakeAuthProvider())
+
+    // Login first to set up auth
+    let _ = await client.login()
+    XCTAssertNotNil(fakeFfiClient.authProvider)
+
+    await client.logout()
+
+    XCTAssertNil(fakeFfiClient.authProvider)
+  }
+
+  func testLoginUpdatesAuthState() async throws {
+    let expectation = self.expectation(description: "authState")
+    var credentials: String?
+    let client = ConvexMobile.ConvexClientWithAuth(
+      ffiClient: FakeMobileConvexClient(), authProvider: FakeAuthProvider())
+
+    let cancellationHandle = client.authState.sink(
+      receiveValue: { (value: AuthState<String>) in
+        if case .authenticated(let creds) = value {
+          credentials = creds
+          expectation.fulfill()
+        }
+      })
+
+    let result = await client.login()
+
+    await fulfillment(of: [expectation], timeout: 10)
+
+    XCTAssertEqual(try result.get(), FakeAuthProvider.CREDENTIALS)
+    XCTAssertEqual(credentials, FakeAuthProvider.CREDENTIALS)
+  }
+
+  func testForceRefreshCallsLoginFromCacheForFreshToken() async throws {
+    let fakeFfiClient = FakeMobileConvexClient()
+    let fakeAuthProvider = FakeAuthProvider()
+    let client = ConvexMobile.ConvexClientWithAuth(
+      ffiClient: fakeFfiClient, authProvider: fakeAuthProvider)
+
+    // Initial login sets the auth callback
+    let result = await client.login()
+    XCTAssertEqual(try result.get(), FakeAuthProvider.CREDENTIALS)
+
+    // loginFromCache is not called during login() (only login is)
+    let callCountAfterLogin = fakeAuthProvider.loginFromCacheCallCount
+
+    // Fetch with forceRefresh: true should call through to loginFromCache
+    let token = try await fakeFfiClient.authProvider?.fetchToken(forceRefresh: true)
+    XCTAssertEqual(token, "extracted: \(FakeAuthProvider.CREDENTIALS)")
+    XCTAssertEqual(fakeAuthProvider.loginFromCacheCallCount, callCountAfterLogin + 1)
+  }
+
+  func testTokenRefreshUpdatesAuthCallback() async throws {
+    let expectation = self.expectation(description: "setAuthCallbackCalled")
+    let fakeFfiClient = FakeMobileConvexClient()
+    let fakeAuthProvider = FakeAuthProvider()
+    let client = ConvexMobile.ConvexClientWithAuth(
+      ffiClient: fakeFfiClient, authProvider: fakeAuthProvider)
+
+    // Initial login sets the auth callback
+    let result = await client.login()
+    XCTAssertEqual(try result.get(), FakeAuthProvider.CREDENTIALS)
+    let initialToken = try await fakeFfiClient.authProvider?.fetchToken(forceRefresh: false)
+    XCTAssertEqual(initialToken, "extracted: \(FakeAuthProvider.CREDENTIALS)")
+
+    // Set up expectation for the next setAuthCallback call
+    fakeFfiClient.setAuthCallbackExpectation = expectation
+
+    // Simulate a token refresh by invoking the stored callback with a new token
+    let refreshedToken = "refreshed_token_value"
+    fakeAuthProvider.simulateTokenRefresh(newToken: refreshedToken)
+
+    await fulfillment(of: [expectation], timeout: 10)
+
+    // The provider's cached token should now be the refreshed token
+    let updatedToken = try await fakeFfiClient.authProvider?.fetchToken(forceRefresh: false)
+    XCTAssertEqual(updatedToken, refreshedToken)
+  }
+
+  func testTokenRefreshWithNilSetsAuthStateToUnauthenticated() async throws {
+    let expectation = self.expectation(description: "authStateUnauthenticated")
+    let fakeFfiClient = FakeMobileConvexClient()
+    let fakeAuthProvider = FakeAuthProvider()
+    let client = ConvexMobile.ConvexClientWithAuth(
+      ffiClient: fakeFfiClient, authProvider: fakeAuthProvider)
+
+    var didBecomeUnauthenticated = false
+    let cancellationHandle = client.authState.sink(
+      receiveValue: { (value: AuthState<String>) in
+        if case .unauthenticated = value {
+          // Skip the initial unauthenticated state
+          if didBecomeUnauthenticated {
+            expectation.fulfill()
+          }
+        } else if case .authenticated = value {
+          didBecomeUnauthenticated = true
+        }
+      })
+
+    // Initial login sets the auth state to authenticated
+    let result = await client.login()
+    XCTAssertEqual(try result.get(), FakeAuthProvider.CREDENTIALS)
+
+    // Simulate a token refresh with nil (session became invalid)
+    fakeAuthProvider.simulateTokenRefresh(newToken: nil)
+
+    await fulfillment(of: [expectation], timeout: 10)
+
+    // Verify the auth callback provider was cleared and state is unauthenticated
+    XCTAssertNil(fakeFfiClient.authProvider)
+  }
+}
+
+class FakeMobileConvexClient: UniFFI.MobileConvexClientProtocol {
+  var cancellationCount = 0
+  var subscriptionArgs: [String: String] = [:]
+  var mutationCalls: [String] = []
+  var actionCalls: [String] = []
+  var auth: String? = nil
+  var authProvider: (any AuthTokenProvider)? = nil
+  var resultPublished: XCTestExpectation?
+  var setAuthExpectation: XCTestExpectation?
+  var setAuthCallbackExpectation: XCTestExpectation?
+
+  init(initialAuth: String? = nil, resultPublished: XCTestExpectation? = nil) {
+    self.auth = initialAuth
+    self.resultPublished = resultPublished
+  }
+
+  func action(name: String, args: [String: String]) async throws -> String {
+    actionCalls.append(name)
+    if name == "nullResult" {
+      return "null"
+    }
+    if name == "typeMismatch" {
+      return "\"just a plain string\""
+    }
+    let receivedConvexInt = args["anInt"]!
+    return "{\"_id\": \"the_id\", \"val\": \(receivedConvexInt), \"extra\": null}"
+  }
+
+  func mutation(name: String, args: [String: String]) async throws -> String {
+    mutationCalls.append(name)
+    if name == "nullResult" {
+      return "null"
+    }
+    if name == "typeMismatch" {
+      return "\"just a plain string\""
+    }
+    let receivedConvexInt = args["anInt"]!
+    return "{\"_id\": \"the_id\", \"val\": \(receivedConvexInt), \"extra\": null}"
+  }
+
+  func query(name: String, args: [String: String]) async throws -> String {
+    return "foo"
+  }
+
+  func setAuth(token: String?) async throws {
+    auth = token
+    setAuthExpectation?.fulfill()
+  }
+
+  func setAuthCallback(provider: (any AuthTokenProvider)?) async throws {
+    authProvider = provider
+    setAuthCallbackExpectation?.fulfill()
+  }
+
+  func subscribe(name: String, args: [String: String], subscriber: any UniFFI.QuerySubscriber)
+    async throws -> UniFFI.SubscriptionHandle
+  {
+    subscriptionArgs = args
+    let _ = Task {
+      try await Task.sleep(nanoseconds: UInt64(0.05 * 1_000_000_000))
+      if name == "typeMismatch" {
+        subscriber.onUpdate(
+          value: "\"just a plain string\"")
+      } else if name == "missingVal" {
+        subscriber.onUpdate(
+          value: "{\"_id\": \"the_id\", \"extra\": null}")
+      } else if name == "nullVal" {
+        subscriber.onUpdate(
+          value: "{\"_id\": \"the_id\", \"val\": null, \"extra\": null}")
+      } else {
+        subscriber.onUpdate(
+          value: "{\"_id\": \"the_id\", \"val\": {\"$integer\":\"KgAAAAAAAAA=\"}, \"extra\": null}")
+        if name == "dupeVals" {
+          subscriber.onUpdate(
+            value:
+              "{\"_id\": \"the_id\", \"val\": {\"$integer\":\"KgAAAAAAAAA=\"}, \"extra\": null}")
+        }
+      }
+      resultPublished?.fulfill()
+
+    }
+    return FakeSubscriptionHandle(client: self)
+  }
+
+}
+
+class FakeAuthProvider: AuthProvider {
+  static let CREDENTIALS = "credentials, yo"
+
+  private var storedOnIdToken: (@Sendable (String?) -> Void)?
+  var loginFromCacheCallCount = 0
+
+  func loginFromCache(onIdToken: @Sendable @escaping (String?) -> Void) async throws -> String {
+    loginFromCacheCallCount += 1
+    storedOnIdToken = onIdToken
+    onIdToken("extracted: \(FakeAuthProvider.CREDENTIALS)")
+    return FakeAuthProvider.CREDENTIALS
+  }
+
+  func login(onIdToken: @Sendable @escaping (String?) -> Void) async throws -> String {
+    storedOnIdToken = onIdToken
+    onIdToken("extracted: \(FakeAuthProvider.CREDENTIALS)")
+    return FakeAuthProvider.CREDENTIALS
+  }
+
+  func logout() async throws {
+
+  }
+
+  func extractIdToken(from authResult: String) -> String {
+    return "extracted: \(authResult)"
+  }
+
+  /// Simulates a token refresh by invoking the stored callback with a new token.
+  func simulateTokenRefresh(newToken: String?) {
+    storedOnIdToken?(newToken)
+  }
+}
+
+class FakeSubscriptionHandle: UniFFI.SubscriptionHandle {
+  let client: FakeMobileConvexClient
+  init(client: FakeMobileConvexClient) {
+    self.client = client
+    super.init(noPointer: UniFFI.SubscriptionHandle.NoPointer())
+  }
+
+  required init(unsafeFromRawPointer pointer: UnsafeMutableRawPointer) {
+    fatalError("init(unsafeFromRawPointer:) has not been implemented")
+  }
+
+  override func cancel() {
+    self.client.cancellationCount += 1
+  }
+}
+
+private struct MessageWithOptionalVal: Decodable {
+  let id: String
+  @OptionalConvexInt
+  var val: Int? = nil
+
+  enum CodingKeys: String, CodingKey {
+    case id = "_id"
+    case val
+  }
+}
+
+private struct Message: Decodable, Equatable {
+  let id: String
+  @ConvexInt
+  var val: Int
+
+  enum CodingKeys: String, CodingKey {
+    case id = "_id"
+    case val
+  }
+}

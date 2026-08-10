@@ -9,9 +9,9 @@ With AI coding, human reviews are the bottleneck. We don't have the bandwidth to
 ## Getting Started
 
 ### Prerequisites
-- macOS 26+
-- Xcode 16+
-- Swift 6.2 toolchain
+- macOS 26+ for the current Apple-silicon application
+- macOS 15.7+ for Intel migration work
+- Xcode with the Swift 6.2 toolchain
 
 ### Develop
 ```bash
@@ -21,6 +21,25 @@ cd palmier-pro
 swift build
 swift run
 ```
+
+### Intel migration
+
+The Intel port targets macOS 15 without bundled speech models. Its current compile entry point is:
+
+```bash
+./scripts/build-intel.sh debug
+```
+
+Until the macOS 15 API stage is complete, the command compiles the `x86_64` target and then intentionally rejects its `minos 26.0` executable.
+
+The native Convex artifact is checked in. Rebuilding it additionally requires Rustup and CMake:
+
+```bash
+brew install cmake
+./scripts/build-convex-intel.sh
+```
+
+See the [Intel product contract](docs/architecture/intel-macos-15-product-contract.md) and [Stage 1 result](docs/architecture/intel-macos-15-stage-1.md).
 
 For a bundled debug build that launches the `.app` and streams OSLog:
 
@@ -47,4 +66,3 @@ swift test
 If you see a permission dialog when the app first tries to connect, click **Allow**. If no dialog appears and connections keep failing, look for a silent **Deny** rule for `PalmierPro` in the rule list and delete or update it.
 
 By contributing, you agree your contributions are licensed under [GPLv3](LICENSE).
-

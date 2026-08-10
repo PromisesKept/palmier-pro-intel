@@ -42,7 +42,7 @@ enum MLXWhisperTranscriber {
         if let reason = PlatformCapabilities.current.unavailableMessage(for: .mlxWhisperTranscription) {
             throw TranscriptionError.analysisFailed(reason)
         }
-        try await Task.detached(priority: .userInitiated) {
+        return try await Task.detached(priority: .userInitiated) {
             let outputJSON = FileManager.default.temporaryDirectory
                 .appendingPathComponent("mlx-whisper-\(UUID().uuidString).json")
             defer { try? FileManager.default.removeItem(at: outputJSON) }
