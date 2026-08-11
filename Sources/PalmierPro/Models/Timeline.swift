@@ -85,6 +85,7 @@ struct Track: Codable, Sendable, Equatable, Identifiable {
     var type: ClipType
     var muted: Bool = false
     var hidden: Bool = false
+    var opacity: Double = 1.0
     var syncLocked: Bool = true
     var clips: [Clip] = []
 
@@ -111,7 +112,7 @@ struct Track: Codable, Sendable, Equatable, Identifiable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, type, muted, hidden, syncLocked, clips, displayHeight
+        case id, type, muted, hidden, opacity, syncLocked, clips, displayHeight
     }
 }
 
@@ -123,6 +124,7 @@ extension Track {
             type: try c.decode(ClipType.self, forKey: .type),
             muted: (try? c.decode(Bool.self, forKey: .muted)) ?? false,
             hidden: (try? c.decode(Bool.self, forKey: .hidden)) ?? false,
+            opacity: (try? c.decode(Double.self, forKey: .opacity)).map { min(1, max(0, $0)) } ?? 1.0,
             syncLocked: (try? c.decode(Bool.self, forKey: .syncLocked)) ?? true,
             clips: (try? c.decode([Clip].self, forKey: .clips)) ?? [],
             displayHeight: (try? c.decode(CGFloat.self, forKey: .displayHeight))

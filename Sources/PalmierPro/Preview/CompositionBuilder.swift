@@ -617,7 +617,7 @@ enum CompositionBuilder {
         }
 
         // Group layer for one segment window; empty children still render (nest gaps are opaque black).
-        func nestGroupPlan(carrier: Clip, depth: Int, window: Range<Int>) -> LayerPlan? {
+        func nestGroupPlan(carrier: Clip, depth: Int, window: Range<Int>, trackOpacity: Double = 1) -> LayerPlan? {
             guard let flat = flattened(for: carrier, depth: depth) else { return nil }
             var children: [LayerPlan] = []
             for childClips in flat.videoTracks.reversed() {
@@ -641,7 +641,8 @@ enum CompositionBuilder {
                 }
             }
             return LayerPlan(source: .group(children: children, canvas: flat.childCanvas),
-                             clip: carrier, natSize: flat.childCanvas, preferredTransform: .identity)
+                             clip: carrier, natSize: flat.childCanvas, preferredTransform: .identity,
+                             trackOpacity: trackOpacity)
         }
 
         // Child clip boundaries: segments scope decoder demand to what's visible.
@@ -663,12 +664,13 @@ enum CompositionBuilder {
         // Walk tracks in reverse to produce bottom→top entries. Text layers follow track order.
         var entries: [Entry] = []
         for track in timeline.tracks.reversed() where !track.hidden {
+            let trackOpacity = track.type == .audio ? 1 : track.opacity
             var prevEndFrame = Int.min
             for clip in track.clips.sorted(by: { $0.startFrame < $1.startFrame }) where clip.durationFrames > 0 {
                 let plan: LayerPlan
                 if clip.mediaType == .text {
                     guard !(clip.textContent ?? "").isEmpty else { continue }
-                    plan = LayerPlan(source: .text, clip: clip, natSize: renderSize, preferredTransform: .identity)
+                    plan = LayerPlan(source: .text, clip: clip, natSize: renderSize, preferredTransform: .identity, trackOpacity: trackOpacity)
                 } else if clip.mediaType == .sequence {
                     guard clip.startFrame >= prevEndFrame else { continue }
                     prevEndFrame = clip.endFrame
@@ -680,13 +682,13 @@ enum CompositionBuilder {
                     for i in 0..<(bounds.count - 1) {
                         let window = bounds[i]..<bounds[i + 1]
                         guard window.count > 0,
-                              let group = nestGroupPlan(carrier: clip, depth: 0, window: window) else { continue }
+                              let group = nestGroupPlan(carrier: clip, depth: 0, window: window, trackOpacity: trackOpacity) else { continue }
                         entries.append(Entry(start: cmTime(window.lowerBound), end: cmTime(window.upperBound), plan: group))
                     }
                     continue
                 } else {
                     guard clip.startFrame >= prevEndFrame, let slot = media[clip.id] else { continue }
-                    plan = LayerPlan(source: .track(slot.trackID), clip: clip, natSize: slot.natSize, preferredTransform: slot.transform)
+                    plan = LayerPlan(source: .track(slot.trackID), clip: clip, natSize: slot.natSize, preferredTransform: slot.transform, trackOpacity: trackOpacity)
                     prevEndFrame = clip.endFrame
                 }
                 entries.append(Entry(start: cmTime(clip.startFrame), end: cmTime(clip.endFrame), plan: plan))

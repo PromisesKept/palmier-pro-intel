@@ -45,20 +45,26 @@ struct AgentMessageView: View {
             return nil
         }
         if !texts.isEmpty {
-            HStack {
-                Spacer(minLength: 48)
-                Text(texts.joined(separator: "\n"))
-                    .font(.body)
-                    .foregroundStyle(AppTheme.Text.primaryColor)
-                    .lineSpacing(3)
-                    .padding(.horizontal, AppTheme.Spacing.lg)
-                    .padding(.vertical, AppTheme.Spacing.smMd)
-                    .background(
-                        RoundedRectangle(cornerRadius: AppTheme.Radius.lg, style: .continuous)
-                            .fill(Color.white.opacity(AppTheme.Opacity.faint))
-                    )
-                    .textSelection(.enabled)
+            VStack(alignment: .trailing, spacing: AppTheme.Spacing.xs) {
+                HStack {
+                    Spacer(minLength: 48)
+                    Text(texts.joined(separator: "\n"))
+                        .font(.body)
+                        .foregroundStyle(AppTheme.Text.primaryColor)
+                        .lineSpacing(3)
+                        .padding(.horizontal, AppTheme.Spacing.lg)
+                        .padding(.vertical, AppTheme.Spacing.smMd)
+                        .background(
+                            RoundedRectangle(cornerRadius: AppTheme.Radius.lg, style: .continuous)
+                                .fill(Color.white.opacity(AppTheme.Opacity.faint))
+                        )
+                }
+                CopyMessageButton(text: texts.joined(separator: "\n"))
+                    .opacity(isHovering ? 1 : 0)
             }
+            .contentShape(Rectangle())
+            .onHover { isHovering = $0 }
+            .animation(.easeOut(duration: AppTheme.Anim.hover), value: isHovering)
         }
         // Tool-result user messages render merged into the preceding assistant row.
     }
@@ -177,7 +183,6 @@ private struct ToolRunRow: View {
                     RoundedRectangle(cornerRadius: AppTheme.Radius.md, style: .continuous)
                         .fill(Color.white.opacity(AppTheme.Opacity.subtle))
                 )
-                .textSelection(.enabled)
                 .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }

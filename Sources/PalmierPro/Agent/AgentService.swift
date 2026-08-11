@@ -5,6 +5,8 @@ import Observation
 @MainActor
 final class AgentService {
 
+    private static let maxRunLoopTurns = 24
+
     private var apiKey: String = ""
     private var providerKeyRevision = 0
     private var apiKeyObservers: [NSObjectProtocol] = []
@@ -413,8 +415,13 @@ final class AgentService {
         }
 
         var turn = 0
+        var toolFailureCounts: [String: Int] = [:]
         loop: while !Task.isCancelled {
             turn += 1
+            if turn > Self.maxRunLoopTurns {
+                messages.append(AgentMessage(role: .assistant, blocks: [.text("Stopped after too many tool rounds. The edit did not complete; review the last tool results and retry with a narrower request.")]))
+                break loop
+            }
             Log.agent.notice("AgentService starting turn \(turn)")
             resolveOrphanToolUses()
             let apiMsgs = await apiMessages()
@@ -453,7 +460,16 @@ final class AgentService {
 
                 if stopReason == .toolUse {
                     Log.agent.notice("AgentService executing pending tool calls...")
-                    await runPendingToolUses(assistantID: assistantID)
+                    let failures = await runPendingToolUses(assistantID: assistantID)
+                    for failure in failures {
+                        let count = (toolFailureCounts[failure.signature] ?? 0) + 1
+                        toolFailureCounts[failure.signature] = count
+                        if count >= 2 {
+                            messages.append(AgentMessage(role: .assistant, blocks: [.text("Stopped after repeating the same tool error in \(failure.toolName): \(failure.message)")]))
+                            break loop
+                        }
+                    }
+                    if failures.isEmpty { toolFailureCounts.removeAll() }
                     continue loop
                 }
                 Log.agent.notice("AgentService runLoop completed turn \(turn)")
@@ -500,11 +516,17 @@ final class AgentService {
         messages[index].blocks.append(.toolUse(id: toolUseID, name: name, inputJSON: inputJSON))
     }
 
-    private func runPendingToolUses(assistantID: UUID) async {
-        guard let assistantIndex = assistantMessageIndex(id: assistantID) else { return }
+    private struct ToolExecutionFailure {
+        let toolName: String
+        let signature: String
+        let message: String
+    }
+
+    private func runPendingToolUses(assistantID: UUID) async -> [ToolExecutionFailure] {
+        guard let assistantIndex = assistantMessageIndex(id: assistantID) else { return [] }
         guard let executor = toolExecutor else {
             messages.append(AgentMessage(role: .user, blocks: [.text("Tool executor unavailable.")]))
-            return
+            return [ToolExecutionFailure(toolName: "unknown", signature: "executor unavailable", message: "Tool executor unavailable.")]
         }
 
         let toolUses: [(id: String, name: String, input: String)] = messages[assistantIndex].blocks.compactMap {
@@ -514,17 +536,35 @@ final class AgentService {
         let alreadyResolved = resolvedToolUseIds(afterAssistantAt: assistantIndex)
 
         var resultBlocks: [AgentContentBlock] = []
+        var failures: [ToolExecutionFailure] = []
         for use in toolUses where !alreadyResolved.contains(use.id) {
             if Task.isCancelled {
-                resultBlocks.append(.toolResult(toolUseId: use.id, content: [.text("Cancelled")], isError: true))
+                let message = "Cancelled"
+                resultBlocks.append(.toolResult(toolUseId: use.id, content: [.text(message)], isError: true))
+                failures.append(ToolExecutionFailure(toolName: use.name, signature: failureSignature(name: use.name, input: use.input, message: message), message: message))
                 continue
             }
-            let result = await executor.execute(name: use.name, args: Self.parseJSONObject(use.input))
+            guard let input = Self.parseToolInputJSONObject(use.input) else {
+                let message = "Invalid tool input JSON. Re-read the tool schema and call \(use.name) with one valid JSON object."
+                resultBlocks.append(.toolResult(toolUseId: use.id, content: [.text(message)], isError: true))
+                failures.append(ToolExecutionFailure(toolName: use.name, signature: failureSignature(name: use.name, input: use.input, message: message), message: message))
+                continue
+            }
+            let result = await executor.execute(name: use.name, args: input)
             resultBlocks.append(.toolResult(toolUseId: use.id, content: result.content, isError: result.isError))
+            if result.isError {
+                let message = Self.textContent(result.content)
+                failures.append(ToolExecutionFailure(toolName: use.name, signature: failureSignature(name: use.name, input: use.input, message: message), message: message))
+            }
         }
         if !resultBlocks.isEmpty {
             messages.append(AgentMessage(role: .user, blocks: resultBlocks))
         }
+        return failures
+    }
+
+    private func failureSignature(name: String, input: String, message: String) -> String {
+        name + "\n" + String(input.prefix(2000)) + "\n" + String(message.prefix(500))
     }
 
     private func nextNonSystemIndex(after index: Int) -> Int {
@@ -585,6 +625,20 @@ final class AgentService {
         guard let data = json.data(using: .utf8),
               let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return [:] }
         return obj
+    }
+
+    private static func parseToolInputJSONObject(_ json: String) -> [String: Any]? {
+        guard let data = json.data(using: .utf8),
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+        return obj
+    }
+
+    private static func textContent(_ blocks: [ToolResult.Block]) -> String {
+        let text = blocks.compactMap { block -> String? in
+            if case let .text(value) = block { return value }
+            return nil
+        }.joined(separator: "\n")
+        return text.isEmpty ? "Tool failed." : text
     }
 
     private func syncMessagesIntoCurrentSession() {

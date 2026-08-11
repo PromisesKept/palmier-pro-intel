@@ -105,6 +105,20 @@ extension EditorViewModel {
         toggleTrackFlag(trackIndex: trackIndex, keyPath: \.syncLocked, onName: "Sync Lock Track", offName: "Unlock Track Sync")
     }
 
+    func setTrackOpacity(trackIndex: Int, opacity: Double) {
+        guard timeline.tracks.indices.contains(trackIndex), timeline.tracks[trackIndex].type != .audio else { return }
+        let trackId = timeline.tracks[trackIndex].id
+        let previous = timeline.tracks[trackIndex].opacity
+        let next = min(1, max(0, opacity))
+        guard previous != next else { return }
+        timeline.tracks[trackIndex].opacity = next
+        registerTimelineUndo("Change Track Opacity") { vm in
+            guard let i = vm.timeline.tracks.firstIndex(where: { $0.id == trackId }) else { return }
+            vm.setTrackOpacity(trackIndex: i, opacity: previous)
+        }
+        notifyTimelineChanged()
+    }
+
     /// Flip a `Bool` on a track, register a reversing undo, and publish the change.
     /// `onName` is used when the flag transitions false → true; `offName` for true → false.
     private func toggleTrackFlag(

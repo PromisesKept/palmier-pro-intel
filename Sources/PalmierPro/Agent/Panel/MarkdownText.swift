@@ -16,7 +16,6 @@ struct MarkdownText: View {
                         .font(proseFont)
                         .foregroundStyle(AppTheme.Text.primaryColor)
                         .lineSpacing(AppTheme.Spacing.xs)
-                        .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .fixedSize(horizontal: false, vertical: true)
 
@@ -31,7 +30,6 @@ struct MarkdownText: View {
                         Text(code)
                             .font(.system(size: AppTheme.FontSize.sm, design: .monospaced))
                             .foregroundStyle(AppTheme.Text.primaryColor)
-                            .textSelection(.enabled)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(AppTheme.Spacing.md)
                             .background(
@@ -47,7 +45,6 @@ struct MarkdownText: View {
                                 Text(cell)
                                     .font(.body.weight(.semibold))
                                     .foregroundStyle(AppTheme.Text.primaryColor)
-                                    .textSelection(.enabled)
                                     .gridColumnAlignment(columnAlign(alignments, at: idx))
                             }
                         }
@@ -58,7 +55,6 @@ struct MarkdownText: View {
                                     Text(cell)
                                         .font(.body)
                                         .foregroundStyle(AppTheme.Text.primaryColor)
-                                        .textSelection(.enabled)
                                 }
                             }
                         }

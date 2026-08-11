@@ -128,7 +128,7 @@ extension ToolExecutor {
     private static let captionRowFormat = ["clipId", "startFrame", "endFrame", "text"]
     private static let captionPreviewLimit = 60
 
-    private static let trackDefaults: [String: Any] = ["muted": false, "hidden": false, "syncLocked": true]
+    private static let trackDefaults: [String: Any] = ["muted": false, "hidden": false, "opacity": 1.0, "syncLocked": true]
 
     private static let clipDefaults: [String: Any] = {
         var clip = Clip(mediaRef: "", startFrame: 0, durationFrames: 0)
@@ -160,6 +160,8 @@ extension ToolExecutor {
             track["trackId"] = track.removeValue(forKey: "id")
             track.removeValue(forKey: "displayHeight")
             if let count = fold.foldedCountByTrack[i] { track["linkedClips"] = count }
+            let modelTrack = editor.timeline.tracks[i]
+            if modelTrack.type != .audio, modelTrack.opacity < 0.995 { track["opacity"] = modelTrack.opacity }
             let gaps = trackGaps(editor.timeline.tracks[i])
             if !gaps.isEmpty { track["gaps"] = gaps }
             return track

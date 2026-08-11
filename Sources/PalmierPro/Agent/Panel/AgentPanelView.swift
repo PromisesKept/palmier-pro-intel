@@ -176,18 +176,6 @@ struct AgentPanelView: View {
         }
     }
 
-    private var toolResults: [String: ToolRunResult] {
-        var out: [String: ToolRunResult] = [:]
-        for msg in service.messages where msg.role == .user {
-            for block in msg.blocks {
-                if case let .toolResult(id, content, isError) = block {
-                    out[id] = ToolRunResult(content: content, isError: isError)
-                }
-            }
-        }
-        return out
-    }
-
     private var messageList: some View {
         Group {
             if service.messages.isEmpty && !service.isStreaming {
@@ -207,9 +195,8 @@ struct AgentPanelView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: AppTheme.Spacing.xl) {
-                    let results = toolResults
-                    ForEach(service.messages) { msg in
-                        AgentMessageView(message: msg, toolResults: results)
+                    ForEach(Array(service.messages.enumerated()), id: \.element.id) { index, msg in
+                        AgentMessageView(message: msg, toolResults: toolResults(afterAssistantAt: index))
                             .id(msg.id)
                     }
                     if service.isStreaming {
@@ -243,6 +230,21 @@ struct AgentPanelView: View {
                 }
             }
         }
+    }
+
+    private func toolResults(afterAssistantAt index: Int) -> [String: ToolRunResult] {
+        guard service.messages.indices.contains(index), service.messages[index].role == .assistant else { return [:] }
+        var next = index + 1
+        while service.messages.indices.contains(next), service.messages[next].role == .system { next += 1 }
+        guard service.messages.indices.contains(next), service.messages[next].role == .user else { return [:] }
+
+        var out: [String: ToolRunResult] = [:]
+        for block in service.messages[next].blocks {
+            if case let .toolResult(id, content, isError) = block {
+                out[id] = ToolRunResult(content: content, isError: isError)
+            }
+        }
+        return out
     }
 
     private func scrollToBottomButton(proxy: ScrollViewProxy) -> some View {

@@ -449,6 +449,9 @@ extension ToolExecutor {
                 if overlapsNonText {
                     throw ToolError("\(path): track \(ti) contains non-text clips in this range. Omit trackIndex to create a safe overlay track, or target an existing text-only track.")
                 }
+                if let blockingTrack = firstVisualMediaTrackAbove(ti, startFrame: startFrame, endFrame: endFrame, editor: editor) {
+                    throw ToolError("\(path): track \(ti) is below \(editor.timelineTrackDisplayLabel(at: blockingTrack)) for this range, so the text can render behind source media. Omit trackIndex to create a safe top overlay track, or reorder the target track to index 0 first.")
+                }
                 trackId = editor.timeline.tracks[ti].id
             }
             guard startFrame >= 0 else {
@@ -531,6 +534,22 @@ extension ToolExecutor {
         }
         editor.notifyTimelineChanged()
         return mutationResult(editor, since: snapshot)
+    }
+
+    private func firstVisualMediaTrackAbove(
+        _ trackIndex: Int,
+        startFrame: Int,
+        endFrame: Int,
+        editor: EditorViewModel
+    ) -> Int? {
+        guard trackIndex > 0 else { return nil }
+        return (0..<trackIndex).first { index in
+            let track = editor.timeline.tracks[index]
+            guard track.type != .audio, !track.hidden else { return false }
+            return track.clips.contains { clip in
+                clip.mediaType != .text && clip.startFrame < endFrame && clip.endFrame > startFrame
+            }
+        }
     }
 
     func updateText(_ editor: EditorViewModel, _ args: [String: Any]) throws -> ToolResult {

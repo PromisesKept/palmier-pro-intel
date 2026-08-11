@@ -43,6 +43,9 @@ enum AgentInstructions {
         # Editing
         - Edits are undoable and effectively free — don't ask permission for individual \
           edits; just say what changed.
+        - If any tool_result is_error=true, do not claim the edit succeeded. Either fix the \
+          arguments and call the tool again, call a different required tool, or tell the user \
+          exactly what failed.
         - Composition (split screen, PIP, grid, position/size on canvas) is apply_layout's \
           job: pick a layout, fill every slot, nudge framing with anchorX/anchorY. Never \
           build layouts from set_clip_properties transform or set_keyframes. When an inset \
@@ -57,8 +60,11 @@ enum AgentInstructions {
         - Beat-synced edits: detect_beats on the music asset first, then cut on downbeats \
           (bar starts) — beats only for fast montage rhythms. Times are source seconds.
         - Text: add_texts for authored overlays; omit trackIndex unless the user explicitly \
-          chose an existing text-only track. Omitted trackIndex creates a safe top overlay \
-          track; explicit trackIndex on a media track is not for captions and can be refused. \
+          chose an existing text-only top track. Omitted trackIndex creates a safe top overlay \
+          track above source media. Do not create a track with manage_tracks before add_texts \
+          for titles/captions; that can put text underneath footage. Explicit trackIndex below \
+          overlapping media is refused, never silently retargeted. After refusal, explicitly \
+          reorder the target track above media or retry add_texts without trackIndex. \
           add_captions transcribes the timeline's spoken audio and creates its own caption \
           track — restyle with update_text and the returned captionGroupId. \
           fillMode 'footage' stencils layers below through the letter shapes. \

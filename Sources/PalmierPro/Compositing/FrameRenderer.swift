@@ -45,7 +45,7 @@ enum FrameRenderer {
             if gateByClipRange, !layer.clip.contains(timelineFrame: frame) { continue }
 
             if case .text = layer.source, layer.clip.textFillMode == .footage {
-                let opacity = min(1.0, max(0.0, layer.clip.opacityAt(frame: frame)))
+                let opacity = layerOpacity(layer, frame: frame)
                 if opacity > 0, let matte = textStencilMatte(layer, frame: frame, renderSize: renderSize) {
                     let original = accum
                     let black = CIImage(color: .black).cropped(to: accum.extent)
@@ -87,7 +87,7 @@ enum FrameRenderer {
             if isNormal {
                 accum = image.composited(over: accum)
             } else {
-                let opacity = min(1.0, max(0.0, layer.clip.opacityAt(frame: frame)))
+                let opacity = layerOpacity(layer, frame: frame)
                 accum = blend(image, over: accum, filter: mode.ciFilterName!, opacity: opacity)
             }
         }
@@ -119,7 +119,7 @@ enum FrameRenderer {
         sourceFrame: (CMPersistentTrackID) -> CVPixelBuffer?,
         bakeOpacity: Bool
     ) -> CIImage? {
-        let alpha = min(1.0, max(0.0, layer.clip.opacityAt(frame: frame)))
+        let alpha = layerOpacity(layer, frame: frame)
         guard alpha > 0, canvas.width > 0, canvas.height > 0 else { return nil }
         let canvasRect = CGRect(origin: .zero, size: canvas)
         let base = CIImage(color: .black).cropped(to: canvasRect)
@@ -167,7 +167,7 @@ enum FrameRenderer {
     ) -> CVPixelBuffer? {
         for layer in layers.reversed() {
             if gateByClipRange, !layer.clip.contains(timelineFrame: frame) { continue }
-            guard layer.clip.opacityAt(frame: frame) > 0 else { continue }
+            guard layerOpacity(layer, frame: frame) > 0 else { continue }
             switch layer.source {
             case .track(let id):
                 if let buffer = sourceFrame(id) { return buffer }
@@ -237,7 +237,7 @@ enum FrameRenderer {
         renderSize: CGSize,
         bakeOpacity: Bool = true
     ) -> CIImage? {
-        let alpha = min(1.0, max(0.0, layer.clip.opacityAt(frame: frame)))
+        let alpha = layerOpacity(layer, frame: frame)
         guard alpha > 0 else { return nil }
 
         // Undo premultiplied alpha to avoid dark edges.
@@ -323,7 +323,7 @@ enum FrameRenderer {
         bakeOpacity: Bool = true
     ) -> CIImage? {
         let clip = layer.clip
-        let alpha = min(1.0, max(0.0, clip.opacityAt(frame: frame)))
+        let alpha = layerOpacity(layer, frame: frame)
         guard alpha > 0 else { return nil }
         guard var image = TextFrameRenderer.image(clip: clip, frame: frame, renderSize: renderSize)?
             .unpremultiplyingAlpha() else { return nil }
@@ -361,6 +361,10 @@ enum FrameRenderer {
             .concatenating(rotation)
             .concatenating(flipY(renderSize.height))
         return image.transformed(by: ciTransform)
+    }
+
+    private static func layerOpacity(_ layer: LayerPlan, frame: Int) -> Double {
+        min(1.0, max(0.0, layer.clip.opacityAt(frame: frame) * layer.trackOpacity))
     }
 
     private static func flipY(_ height: CGFloat) -> CGAffineTransform {

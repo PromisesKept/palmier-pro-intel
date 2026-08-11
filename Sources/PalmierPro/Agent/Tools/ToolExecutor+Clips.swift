@@ -1080,15 +1080,22 @@ extension ToolExecutor {
         return Int(exactly: value)
     }
 
+    private static func trackOpacity(_ raw: Any?, path: String) throws -> Double? {
+        guard let raw else { return nil }
+        let value = try kfDouble(raw, at: path)
+        guard value >= 0, value <= 1 else { throw ToolError("\(path) must be between 0 and 1") }
+        return value
+    }
+
     func manageTracks(_ editor: EditorViewModel, _ args: [String: Any]) throws -> ToolResult {
         try validateUnknownKeys(args, allowed: ["create", "reorder", "set", "remove"], path: "manage_tracks")
         let tracks = editor.timeline.tracks
 
-        var creates: [(type: ClipType, index: Int?, muted: Bool?, hidden: Bool?, syncLocked: Bool?)] = []
+        var creates: [(type: ClipType, index: Int?, muted: Bool?, hidden: Bool?, opacity: Double?, syncLocked: Bool?)] = []
         for (i, raw) in (args["create"] as? [Any] ?? []).enumerated() {
             guard let entry = raw as? [String: Any] else { throw ToolError("create[\(i)] must be an object") }
             let path = "create[\(i)]"
-            try validateUnknownKeys(entry, allowed: ["type", "index", "muted", "hidden", "syncLocked"], path: path)
+            try validateUnknownKeys(entry, allowed: ["type", "index", "muted", "hidden", "opacity", "syncLocked"], path: path)
             let rawType = try entry.requireString("type")
             let type: ClipType
             switch rawType {
@@ -1103,7 +1110,9 @@ extension ToolExecutor {
             if entry.keys.contains("index"), index == nil {
                 throw ToolError("\(path).index must be an integer")
             }
-            creates.append((type, index, entry["muted"] as? Bool, entry["hidden"] as? Bool, entry["syncLocked"] as? Bool))
+            let opacity = try Self.trackOpacity(entry["opacity"], path: "\(path).opacity")
+            if type == .audio, opacity != nil { throw ToolError("\(path).opacity is only supported on visual tracks") }
+            creates.append((type, index, entry["muted"] as? Bool, entry["hidden"] as? Bool, opacity, entry["syncLocked"] as? Bool))
         }
 
         func trackId(_ index: Int, _ path: String) throws -> String {
@@ -1142,18 +1151,23 @@ extension ToolExecutor {
             reorders.append((id, to))
         }
 
-        var flagSets: [(id: String, muted: Bool?, hidden: Bool?, syncLocked: Bool?)] = []
+        var flagSets: [(id: String, muted: Bool?, hidden: Bool?, opacity: Double?, syncLocked: Bool?)] = []
         for (i, raw) in (args["set"] as? [Any] ?? []).enumerated() {
             guard let entry = raw as? [String: Any] else { throw ToolError("set[\(i)] must be an object") }
             let path = "set[\(i)]"
-            try validateUnknownKeys(entry, allowed: ["trackId", "index", "muted", "hidden", "syncLocked"], path: path)
+            try validateUnknownKeys(entry, allowed: ["trackId", "index", "muted", "hidden", "opacity", "syncLocked"], path: path)
             let muted = entry["muted"] as? Bool
             let hidden = entry["hidden"] as? Bool
+            let opacity = try Self.trackOpacity(entry["opacity"], path: "\(path).opacity")
             let syncLocked = entry["syncLocked"] as? Bool
-            guard muted != nil || hidden != nil || syncLocked != nil else {
-                throw ToolError("\(path): pass at least one of muted, hidden, syncLocked")
+            guard muted != nil || hidden != nil || opacity != nil || syncLocked != nil else {
+                throw ToolError("\(path): pass at least one of muted, hidden, opacity, syncLocked")
             }
-            flagSets.append((try trackId(entry, path), muted, hidden, syncLocked))
+            let id = try trackId(entry, path)
+            if opacity != nil, tracks.first(where: { $0.id == id })?.type == .audio {
+                throw ToolError("\(path).opacity is only supported on visual tracks")
+            }
+            flagSets.append((id, muted, hidden, opacity, syncLocked))
         }
 
         var removeIds: [String] = []
@@ -1200,6 +1214,7 @@ extension ToolExecutor {
                 guard editor.timeline.tracks.indices.contains(idx) else { continue }
                 if let muted = create.muted { editor.timeline.tracks[idx].muted = muted }
                 if let hidden = create.hidden { editor.timeline.tracks[idx].hidden = hidden }
+                if let opacity = create.opacity { editor.timeline.tracks[idx].opacity = opacity }
                 if let syncLocked = create.syncLocked { editor.timeline.tracks[idx].syncLocked = syncLocked }
                 let track = editor.timeline.tracks[idx]
                 createdTracks.append([
@@ -1224,6 +1239,7 @@ extension ToolExecutor {
                 let track = editor.timeline.tracks[idx]
                 if let m = f.muted, track.muted != m { editor.toggleTrackMute(trackIndex: idx) }
                 if let h = f.hidden, track.hidden != h { editor.toggleTrackHidden(trackIndex: idx) }
+                if let o = f.opacity, track.opacity != o { editor.setTrackOpacity(trackIndex: idx, opacity: o) }
                 if let s = f.syncLocked, track.syncLocked != s { editor.toggleTrackSyncLock(trackIndex: idx) }
             }
             if !removeIds.isEmpty { editor.removeTracks(ids: removeIds) }
@@ -1234,6 +1250,7 @@ extension ToolExecutor {
             var entry: [String: Any] = ["trackId": track.id, "index": i, "label": editor.timelineTrackDisplayLabel(at: i), "type": track.type.rawValue]
             if track.muted { entry["muted"] = true }
             if track.hidden { entry["hidden"] = true }
+            if track.type != .audio, track.opacity < 0.995 { entry["opacity"] = track.opacity }
             if !track.syncLocked { entry["syncLocked"] = false }
             return entry
         }

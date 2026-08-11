@@ -12,6 +12,21 @@ struct LayerPlan: Sendable {
     let clip: Clip
     let natSize: CGSize
     let preferredTransform: CGAffineTransform
+    let trackOpacity: Double
+
+    init(
+        source: Source,
+        clip: Clip,
+        natSize: CGSize,
+        preferredTransform: CGAffineTransform,
+        trackOpacity: Double = 1.0
+    ) {
+        self.source = source
+        self.clip = clip
+        self.natSize = natSize
+        self.preferredTransform = preferredTransform
+        self.trackOpacity = min(1, max(0, trackOpacity))
+    }
 
     var trackID: CMPersistentTrackID? {
         if case .track(let id) = source { return id }
