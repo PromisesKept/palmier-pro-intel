@@ -243,6 +243,12 @@ struct CaptionTab: View {
             if platformCapabilities.canAttempt(.localTranscription) {
                 providerOption(.local, title: TranscriptionProvider.local.label)
             }
+            if platformCapabilities.canAttempt(.whisperServerTranscription) {
+                providerOption(.whisperServer, title: TranscriptionProvider.whisperServer.label)
+            }
+            if platformCapabilities.canAttempt(.whisperCPPTranscription) {
+                providerOption(.whisperCPP, title: TranscriptionProvider.whisperCPP.label)
+            }
             providerOption(.cloud, title: TranscriptionProvider.cloud.label)
         }
         .fixedSize()
@@ -268,7 +274,22 @@ struct CaptionTab: View {
         }
         .buttonStyle(.plain)
         .focusable(false)
-        .help(option == .cloud ? cloudCreditHelp : "Local runs with Apple's SpeechAnalyzer.")
+        .help(providerHelp(option))
+    }
+
+    private func providerHelp(_ option: TranscriptionProvider) -> String {
+        switch option {
+        case .cloud:
+            cloudCreditHelp
+        case .whisperServer:
+            "Local WhisperServer transcription. Uses the OpenAI-compatible server at WHISPER_SERVER_URL or localhost:12017."
+        case .whisperCPP:
+            "Local Whisper.cpp transcription with word timestamps. Requires whisper-cli and a ggml model."
+        case .local:
+            "Local runs with Apple's SpeechAnalyzer."
+        case .mlxWhisper:
+            "Local MLX Whisper transcription."
+        }
     }
 
     private func rememberSelectedClipTargets() {

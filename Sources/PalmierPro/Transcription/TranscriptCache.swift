@@ -67,6 +67,58 @@ actor TranscriptCache {
         return cached(key)
     }
 
+    func whisperTranscript(
+        for url: URL,
+        isVideo: Bool,
+        range: ClosedRange<Double>?,
+        preferredLocale: Locale?
+    ) async throws -> TranscriptionResult {
+        let language = CloudTranscription.languageIdentifier(preferredLocale)
+        guard let key = Self.key(for: url, variant: .whisperCPP(range: range, language: language)) else {
+            return try await WhisperCPPTranscriber.transcribeMedia(
+                fileURL: url,
+                isVideo: isVideo,
+                range: range,
+                preferredLocale: preferredLocale
+            )
+        }
+        if let cached = cached(key) { return cached }
+        let result = try await WhisperCPPTranscriber.transcribeMedia(
+            fileURL: url,
+            isVideo: isVideo,
+            range: range,
+            preferredLocale: preferredLocale
+        )
+        store(result, key: key)
+        return result
+    }
+
+    func whisperServerTranscript(
+        for url: URL,
+        isVideo: Bool,
+        range: ClosedRange<Double>?,
+        preferredLocale: Locale?
+    ) async throws -> TranscriptionResult {
+        let language = CloudTranscription.languageIdentifier(preferredLocale)
+        guard let key = Self.key(for: url, variant: .whisperServer(range: range, language: language)) else {
+            return try await WhisperServerTranscriber.transcribeMedia(
+                fileURL: url,
+                isVideo: isVideo,
+                range: range,
+                preferredLocale: preferredLocale
+            )
+        }
+        if let cached = cached(key) { return cached }
+        let result = try await WhisperServerTranscriber.transcribeMedia(
+            fileURL: url,
+            isVideo: isVideo,
+            range: range,
+            preferredLocale: preferredLocale
+        )
+        store(result, key: key)
+        return result
+    }
+
     func hasCachedCloudTranscript(
         for url: URL,
         range: ClosedRange<Double>?,
@@ -126,6 +178,8 @@ actor TranscriptCache {
     private enum CacheVariant {
         case local
         case cloud(range: ClosedRange<Double>?, language: String?)
+        case whisperServer(range: ClosedRange<Double>?, language: String?)
+        case whisperCPP(range: ClosedRange<Double>?, language: String?)
 
         var prefix: String? {
             switch self {
@@ -135,6 +189,14 @@ actor TranscriptCache {
                 let lang = language ?? "auto"
                 guard let range else { return "cloud|\(lang)|full" }
                 return String(format: "cloud|%@|%.3f...%.3f", lang, range.lowerBound, range.upperBound)
+            case .whisperServer(let range, let language):
+                let lang = language ?? "auto"
+                guard let range else { return "whisper-server|\(lang)|full" }
+                return String(format: "whisper-server|%@|%.3f...%.3f", lang, range.lowerBound, range.upperBound)
+            case .whisperCPP(let range, let language):
+                let lang = language ?? "auto"
+                guard let range else { return "whisper.cpp|\(lang)|full" }
+                return String(format: "whisper.cpp|%@|%.3f...%.3f", lang, range.lowerBound, range.upperBound)
             }
         }
     }

@@ -254,6 +254,20 @@ extension EditorViewModel {
                                 preferredLocale: request.locale,
                                 projectId: projectId
                             )
+                        case .whisperServer:
+                            result = try await TranscriptCache.shared.whisperServerTranscript(
+                                for: job.url,
+                                isVideo: job.isVideo,
+                                range: job.range,
+                                preferredLocale: request.locale
+                            )
+                        case .whisperCPP:
+                            result = try await TranscriptCache.shared.whisperTranscript(
+                                for: job.url,
+                                isVideo: job.isVideo,
+                                range: job.range,
+                                preferredLocale: request.locale
+                            )
                         case .mlxWhisper:
                             let lang = request.locale.flatMap { CloudTranscription.languageIdentifier($0) }
                             result = try await MLXWhisperTranscriber.transcribe(

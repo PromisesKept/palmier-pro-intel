@@ -4,12 +4,16 @@ import Foundation
 enum TranscriptionProvider: String, CaseIterable, Sendable, Codable {
     case local
     case cloud
+    case whisperServer
+    case whisperCPP
     case mlxWhisper
 
     var label: String {
         switch self {
         case .local: "Local"
         case .cloud: "Cloud"
+        case .whisperServer: "WhisperServer (Local)"
+        case .whisperCPP: "Whisper.cpp (Local)"
         case .mlxWhisper: "Whisper MLX (Local)"
         }
     }
@@ -24,6 +28,8 @@ enum TranscriptionProvider: String, CaseIterable, Sendable, Codable {
         switch self {
         case .local: .localTranscription
         case .cloud: .cloudTranscription
+        case .whisperServer: .whisperServerTranscription
+        case .whisperCPP: .whisperCPPTranscription
         case .mlxWhisper: .mlxWhisperTranscription
         }
     }

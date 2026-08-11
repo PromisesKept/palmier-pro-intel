@@ -48,12 +48,12 @@ final class AgentService {
 
     var hasGoogleKey: Bool {
         _ = providerKeyRevision
-        !(GoogleAIKeychain.load() ?? "").isEmpty
+        return !(GoogleAIKeychain.load() ?? "").isEmpty
     }
 
     var hasGLMKey: Bool {
         _ = providerKeyRevision
-        !(GLMKeychain.load() ?? "").isEmpty
+        return !(GLMKeychain.load() ?? "").isEmpty
     }
 
     var hasApiKey: Bool { !apiKey.isEmpty || hasGoogleKey || hasGLMKey }
@@ -121,7 +121,11 @@ final class AgentService {
         editor?.agentPanelVisible = true
         pruneDetachedMentions()
         guard !mentions.contains(where: { $0.mediaRef == asset.id && !$0.referencesTimelineContext }) else { return }
-        let displayName = Self.disambiguatedMentionName(for: asset, existing: mentions)
+        let displayName = Self.disambiguatedMentionName(
+            for: asset,
+            existing: mentions,
+            allAssets: editor?.mediaAssets ?? []
+        )
         appendMentionToken(displayName)
         mentions.append(AgentMention(displayName: displayName, mediaRef: asset.id, type: asset.type))
     }
@@ -173,8 +177,18 @@ final class AgentService {
     }
 
     static func disambiguatedMentionName(for asset: MediaAsset, existing: [AgentMention]) -> String {
+        disambiguatedMentionName(for: asset, existing: existing, allAssets: [])
+    }
+
+    static func disambiguatedMentionName(
+        for asset: MediaAsset,
+        existing: [AgentMention],
+        allAssets: [MediaAsset]
+    ) -> String {
         let base = asset.mentionDisplayName
-        if !existing.contains(where: { $0.displayName == base && $0.mediaRef != asset.id }) {
+        let collidesInDraft = existing.contains { $0.displayName == base && $0.mediaRef != asset.id }
+        let collidesInLibrary = allAssets.contains { $0.id != asset.id && $0.mentionDisplayName == base }
+        if !collidesInDraft && !collidesInLibrary {
             return base
         }
         let short = String(asset.id.prefix(6))
@@ -336,6 +350,11 @@ final class AgentService {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         let referencedMentions = AgentMentionContext.referencedMentions(mentions, in: trimmed)
+        let unresolved = AgentMentionContext.unresolvedMentionTokens(in: trimmed, resolved: referencedMentions)
+        guard unresolved.isEmpty else {
+            streamError = .upstream("Select \(unresolved.joined(separator: ", ")) from the mention picker so Palmier can bind it to an exact asset or clip.")
+            return
+        }
         let contextHint = referencedMentions.isEmpty
             ? nil
             : AgentMentionContext.hint(referencedMentions, editor: editor)

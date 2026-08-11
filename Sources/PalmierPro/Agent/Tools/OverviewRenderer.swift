@@ -25,7 +25,7 @@ enum OverviewRenderer {
     private static let labelHeight = 14
     private static let jpegQuality: CGFloat = 0.7
 
-    static func make(url: URL, start: Double, end: Double) async throws -> Sheet {
+    static func make(url: URL, start: Double, end: Double, labelPrefix: String? = nil) async throws -> Sheet {
         let asset = AVURLAsset(url: url)
         guard (try? await asset.loadTracks(withMediaType: .video).first) != nil else {
             throw RenderError(message: "No video track available")
@@ -62,13 +62,14 @@ enum OverviewRenderer {
             let step = Double(tiles.count) / Double(maxTiles)
             tiles = (0..<maxTiles).map { tiles[Int(Double($0) * step)] }
         }
-        guard let composed = render(tiles), let jpeg = ImageEncoder.encodeJPEG(composed, quality: jpegQuality) else {
+        guard let composed = render(tiles, labelPrefix: labelPrefix),
+              let jpeg = ImageEncoder.encodeJPEG(composed, quality: jpegQuality) else {
             throw RenderError(message: "Failed to compose overview")
         }
         return Sheet(jpeg: jpeg, timestamps: tiles.map(\.t))
     }
 
-    private static func render(_ tiles: [(t: Double, image: CGImage)]) -> CGImage? {
+    private static func render(_ tiles: [(t: Double, image: CGImage)], labelPrefix: String?) -> CGImage? {
         let cols = min(columns, tiles.count)
         let rows = (tiles.count + cols - 1) / cols
         guard let ctx = CGContext(
@@ -85,7 +86,7 @@ enum OverviewRenderer {
             let x = (i % cols) * tileWidth
             let y = (rows - 1 - i / cols) * tileHeight
             ctx.draw(tile.image, in: CGRect(x: x, y: y, width: tileWidth, height: tileHeight))
-            drawLabel(timeLabel(tile.t), in: ctx, cellX: x, cellTopY: y + tileHeight)
+            drawLabel(tileLabel(prefix: labelPrefix, time: tile.t), in: ctx, cellX: x, cellTopY: y + tileHeight)
         }
         return ctx.makeImage()
     }
@@ -108,5 +109,10 @@ enum OverviewRenderer {
         return s >= 3600
             ? String(format: "%d:%02d:%02d", s / 3600, s % 3600 / 60, s % 60)
             : String(format: "%d:%02d", s / 60, s % 60)
+    }
+
+    private static func tileLabel(prefix: String?, time: Double) -> String {
+        guard let prefix, !prefix.isEmpty else { return timeLabel(time) }
+        return "\(prefix) \(timeLabel(time))"
     }
 }

@@ -147,7 +147,7 @@ struct MentionPopover: View {
             .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.sm))
 
             VStack(alignment: .leading, spacing: 1) {
-                Text(asset.mentionDisplayName)
+                Text(displayName(for: asset))
                     .font(.system(size: AppTheme.FontSize.xs, weight: .medium))
                     .foregroundStyle(AppTheme.Text.primaryColor)
                     .lineLimit(1)
@@ -160,5 +160,12 @@ struct MentionPopover: View {
         .padding(.horizontal, AppTheme.Spacing.sm)
         .padding(.vertical, 4)
         .background(isHighlighted ? AppTheme.Accent.primary.opacity(0.15) : .clear)
+    }
+
+    private func displayName(for asset: MediaAsset) -> String {
+        let base = asset.mentionDisplayName
+        let hasDuplicate = candidates.contains { $0.id != asset.id && $0.mentionDisplayName == base }
+        guard hasDuplicate else { return base }
+        return "\(base)#\(asset.id.prefix(6))"
     }
 }

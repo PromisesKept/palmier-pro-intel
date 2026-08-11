@@ -383,6 +383,48 @@ struct ToolExecutorReadOnlyTests {
         #expect(json?["window"] == nil)
     }
 
+    @Test func inspectMediaWithClipIdSamplesVisibleSourceSpan() async throws {
+        let sourceURL = try await ImageVideoGenerator.blackVideo(size: CGSize(width: 64, height: 64))
+        let asset = MediaAsset(
+            id: "media-visible-span",
+            url: sourceURL,
+            type: .video,
+            name: "Visible Span",
+            duration: 5
+        )
+        asset.hasAudio = false
+        let clip = Fixtures.clip(
+            id: "clip-visible-span",
+            mediaRef: asset.id,
+            start: 30,
+            duration: 60,
+            trimStart: 30
+        )
+        let h = ToolHarness(timeline: Fixtures.timeline(fps: 30, tracks: [
+            Fixtures.videoTrack(clips: [clip]),
+        ]))
+        h.editor.mediaAssets.append(asset)
+
+        let result = await h.runRaw("inspect_media", args: [
+            "mediaRef": asset.id,
+            "clipId": clip.id,
+            "maxFrames": 1,
+        ])
+
+        #expect(result.isError == false, ToolHarness.textOf(result))
+        guard case let .text(raw)? = result.content.last else {
+            Issue.record("expected metadata text")
+            return
+        }
+        let json = try JSONSerialization.jsonObject(with: Data(raw.utf8)) as? [String: Any]
+        let receipt = try #require(json?["visualReceipt"] as? [String: Any])
+        #expect(receipt["mediaRef"] as? String == asset.id)
+        #expect(receipt["clipId"] as? String == clip.id)
+        #expect(receipt["sourceRangeReason"] as? String == "clipVisibleSourceSpan")
+        #expect(receipt["sampledSourceRange"] as? [Double] == [1.0, 3.0])
+        #expect(receipt["sampledSourceTimes"] as? [Double] == [2.0])
+    }
+
     @Test func getTimelineCollapsesCaptionGroups() async throws {
         let texts = ["one", "two", "three"]
         let clips = texts.enumerated().map { i, text in

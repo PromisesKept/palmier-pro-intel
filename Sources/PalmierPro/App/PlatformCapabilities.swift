@@ -50,6 +50,8 @@ enum PlatformFeature: String, CaseIterable, Sendable {
     case cloudGeneration
     case cloudTranscription
     case localTranscription
+    case whisperServerTranscription
+    case whisperCPPTranscription
     case mlxWhisperTranscription
     case voiceActivityDetection
     case audioDenoise
@@ -122,7 +124,7 @@ struct PlatformCapabilities: Sendable {
         switch feature {
         case .coreEditing, .agentEditing, .cloudGeneration, .cloudTranscription, .beatDetection:
             return .available
-        case .visualSearch, .metalRendering, .hdrExport:
+        case .visualSearch, .metalRendering, .hdrExport, .whisperServerTranscription, .whisperCPPTranscription:
             return .requiresRuntimeValidation
         case .localTranscription:
             return macOSVersion >= PlatformVersion(major: 26)

@@ -48,6 +48,45 @@ struct AgentMentionTests {
         #expect(editor.agentService.draft == "@Interview-Take-V1-00:00:01:00 ")
     }
 
+    @Test func duplicateAssetMentionsUseStableShortIds() {
+        let editor = EditorViewModel()
+        let first = MediaAsset(
+            id: "AAAAAA-video",
+            url: URL(fileURLWithPath: "/tmp/first.mov"),
+            type: .video,
+            name: "VID00001",
+            duration: 5
+        )
+        let second = MediaAsset(
+            id: "BBBBBB-video",
+            url: URL(fileURLWithPath: "/tmp/second.mov"),
+            type: .video,
+            name: "VID00001",
+            duration: 5
+        )
+        editor.importMediaAsset(first)
+        editor.importMediaAsset(second)
+
+        editor.agentService.attachMention(for: first)
+        editor.agentService.attachMention(for: second)
+
+        #expect(editor.agentService.draft == "@VID00001#AAAAAA @VID00001#BBBBBB ")
+        #expect(editor.agentService.mentions.map(\.displayName) == ["VID00001#AAAAAA", "VID00001#BBBBBB"])
+    }
+
+    @Test func unresolvedManualMentionTokensAreReported() {
+        let resolved = [AgentMention(displayName: "VID00001#AAAAAA", mediaRef: "AAAAAA-video", type: .video)]
+
+        #expect(AgentMentionContext.unresolvedMentionTokens(
+            in: "@VID00001 what is this?",
+            resolved: resolved
+        ) == ["@VID00001"])
+        #expect(AgentMentionContext.unresolvedMentionTokens(
+            in: "@VID00001#AAAAAA what is this?",
+            resolved: resolved
+        ).isEmpty)
+    }
+
     @Test func attachLinkedVideoAndAudioMentionsUseTrackLabelsAndShortNames() {
         let editor = EditorViewModel()
         let asset = MediaAsset(

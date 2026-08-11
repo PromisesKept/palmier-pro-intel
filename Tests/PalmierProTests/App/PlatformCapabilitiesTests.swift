@@ -12,6 +12,8 @@ struct PlatformCapabilitiesTests {
         #expect(capabilities.support(for: .agentEditing) == .available)
         #expect(capabilities.support(for: .cloudGeneration) == .available)
         #expect(capabilities.support(for: .cloudTranscription) == .available)
+        #expect(capabilities.support(for: .whisperServerTranscription) == .requiresRuntimeValidation)
+        #expect(capabilities.support(for: .whisperCPPTranscription) == .requiresRuntimeValidation)
         #expect(capabilities.support(for: .beatDetection) == .available)
         #expect(capabilities.support(for: .visualSearch) == .requiresRuntimeValidation)
         #expect(capabilities.support(for: .metalRendering) == .requiresRuntimeValidation)
@@ -90,21 +92,41 @@ struct PlatformCapabilitiesTests {
         let capabilities = PlatformCapabilities.intelMacOS15Contract
 
         #expect(TranscriptionProvider.cloud.platformSupport(in: capabilities) == .available)
+        #expect(TranscriptionProvider.whisperServer.platformSupport(in: capabilities) == .requiresRuntimeValidation)
+        #expect(TranscriptionProvider.whisperCPP.platformSupport(in: capabilities) == .requiresRuntimeValidation)
         #expect(TranscriptionProvider.local.platformSupport(in: capabilities) == .unavailable(.requiresMacOS(26)))
         #expect(TranscriptionProvider.mlxWhisper.platformSupport(in: capabilities) == .unavailable(.requiresAppleSilicon))
     }
 
-    @Test func intelTranscriptionSelectionNeverFallsThroughToUnsupportedLocal() {
+    @Test func intelTranscriptionSelectionPrefersWhisperBeforeCloudAndNeverFallsThroughToUnsupportedLocal() {
         let capabilities = PlatformCapabilities.intelMacOS15Contract
 
         #expect(ToolExecutor.transcriptionProvider(
             capabilities: capabilities,
+            whisperServerAvailable: false,
             mlxWhisperAvailable: true,
+            whisperCPPAvailable: false,
             cloudAvailable: false
         ) == nil)
         #expect(ToolExecutor.transcriptionProvider(
             capabilities: capabilities,
+            whisperServerAvailable: true,
             mlxWhisperAvailable: false,
+            whisperCPPAvailable: true,
+            cloudAvailable: true
+        ) == .whisperServer)
+        #expect(ToolExecutor.transcriptionProvider(
+            capabilities: capabilities,
+            whisperServerAvailable: false,
+            mlxWhisperAvailable: false,
+            whisperCPPAvailable: true,
+            cloudAvailable: true
+        ) == .whisperCPP)
+        #expect(ToolExecutor.transcriptionProvider(
+            capabilities: capabilities,
+            whisperServerAvailable: false,
+            mlxWhisperAvailable: false,
+            whisperCPPAvailable: false,
             cloudAvailable: true
         ) == .cloud)
     }

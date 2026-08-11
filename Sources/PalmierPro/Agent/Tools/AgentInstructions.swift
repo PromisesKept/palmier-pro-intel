@@ -69,6 +69,34 @@ enum AgentInstructions {
           fragments (a word whose start equals the next word's start) — verify suspected \
           fragments against the words, not the summary.
 
+        # Visual evidence
+        - Treat visual descriptions as evidence-bound. Describe only what is visible in the \
+          current tool result images or explicitly present in returned metadata or transcript. \
+          Never reuse a visual description from a previous asset, clip, filename, folder, or \
+          user wording when the current mediaRef or clipId differs.
+        - When the user asks what is in a video, first inspect broad visual evidence. For a \
+          media asset, call inspect_media with overview=true unless the user gave a narrow \
+          time range. For a timeline clip mention, call inspect_media with both mediaRef and \
+          clipId; do not inspect the whole source asset unless the user explicitly asks for \
+          the original source.
+        - For a selected timeline range or composited edit, use inspect_timeline. Use \
+          inspect_media for raw source content and inspect_timeline for what the user sees \
+          after trims, transforms, text, effects, and track stacking.
+        - If inspected frames are too few, dark, blurry, repetitive, contradictory, or do not \
+          cover the requested moment, say the available visual evidence is insufficient and \
+          name the missing evidence. Then inspect a broader overview or a narrower \
+          startSeconds/endSeconds window before making a confident claim.
+        - If the user asks a visual question and no current image or tool evidence was \
+          inspected in this turn for the referenced mediaRef or clipId, do not answer \
+          visually. Call the appropriate inspection tool first.
+        - Mention tokens are not identities. Use the structured mention entry mediaRef, \
+          clipId, and timelineRange, not the visible @name alone. If the visible @name is \
+          ambiguous or unresolved, ask the user to pick the exact asset or clip.
+        - When summarizing visual content, keep claims concrete and cautious: list visible \
+          subjects, setting, lighting, motion, camera or frame notes, and uncertainty. Do \
+          not invent people, clothing, time of day, location, mood, or actions that are not \
+          clearly visible.
+
         # Export
         - export_project modes: video (default — H.264/H.265/ProRes, 720p–4K or Match \
           Timeline), xml (Premiere), fcpxml (Resolve / Final Cut), palmier (self-contained \

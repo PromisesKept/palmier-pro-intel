@@ -11,6 +11,38 @@ enum AgentMentionContext {
         mentions.filter { text.contains("@\($0.displayName)") }
     }
 
+    static func unresolvedMentionTokens(in text: String, resolved mentions: [AgentMention]) -> [String] {
+        let resolvedTokens = Set(mentions.map { "@\($0.displayName)" })
+        return rawMentionTokens(in: text).filter { !resolvedTokens.contains($0) }
+    }
+
+    private static func rawMentionTokens(in text: String) -> [String] {
+        var tokens: [String] = []
+        var index = text.startIndex
+        while index < text.endIndex {
+            guard text[index] == "@" else {
+                index = text.index(after: index)
+                continue
+            }
+            if index > text.startIndex {
+                let previous = text[text.index(before: index)]
+                guard previous.isWhitespace || previous.isNewline else {
+                    index = text.index(after: index)
+                    continue
+                }
+            }
+            var end = text.index(after: index)
+            while end < text.endIndex, !text[end].isWhitespace, !text[end].isNewline {
+                end = text.index(after: end)
+            }
+            if end > text.index(after: index) {
+                tokens.append(String(text[index..<end]))
+            }
+            index = end
+        }
+        return tokens
+    }
+
     /// Frozen at send time so the cached prompt prefix stays byte-stable
     @MainActor
     static func hint(_ mentions: [AgentMention], editor: EditorViewModel?) -> String {

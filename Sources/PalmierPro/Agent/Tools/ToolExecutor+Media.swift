@@ -1,4 +1,5 @@
 import AVFoundation
+import CoreText
 import Foundation
 import ImageIO
 
@@ -99,16 +100,54 @@ extension ToolExecutor {
             mapping = (clip, editor.timeline.fps)
         }
 
+        let sourceWindow = Self.sourceWindow(
+            args,
+            assetDuration: asset.duration,
+            mapping: mapping
+        )
+
         let preferredLocale = try await Self.parseLocale(args, path: "inspect_media")
 
         switch asset.type {
         case .image: return try await readImage(asset: asset, args: args)
-        case .video: return try await readVideo(editor: editor, asset: asset, args: args, mapping: mapping, preferredLocale: preferredLocale)
-        case .audio: return try await readAudio(editor: editor, asset: asset, args: args, mapping: mapping, preferredLocale: preferredLocale)
+        case .video: return try await readVideo(editor: editor, asset: asset, args: args, mapping: mapping, sourceWindow: sourceWindow, preferredLocale: preferredLocale)
+        case .audio: return try await readAudio(editor: editor, asset: asset, args: args, mapping: mapping, sourceWindow: sourceWindow, preferredLocale: preferredLocale)
         case .lottie: return try await readLottie(asset: asset, args: args)
         case .text: throw ToolError("Text clips are not stored as media assets.")
         case .sequence: throw ToolError("Sequences are timelines, not media assets. Use get_timeline.")
         }
+    }
+
+    private struct SourceWindow: Sendable {
+        let range: ClosedRange<Double>?
+        let reason: String
+        let explicit: Bool
+    }
+
+    private static func sourceWindow(
+        _ args: [String: Any],
+        assetDuration: Double,
+        mapping: (clip: Clip, fps: Int)?
+    ) throws -> SourceWindow {
+        let explicit = args["startSeconds"] != nil || args["endSeconds"] != nil
+        if explicit {
+            return SourceWindow(
+                range: try sourceRange(args, duration: assetDuration),
+                reason: "explicitStartEndSeconds",
+                explicit: true
+            )
+        }
+        if let mapping {
+            guard let range = visibleSourceRange(for: mapping.clip, fps: mapping.fps, duration: assetDuration) else {
+                throw ToolError("Could not resolve the visible source span for clip \(mapping.clip.id).")
+            }
+            return SourceWindow(
+                range: range,
+                reason: "clipVisibleSourceSpan",
+                explicit: false
+            )
+        }
+        return SourceWindow(range: nil, reason: "fullAsset", explicit: false)
     }
 
     private static func sourceRange(_ args: [String: Any], duration: Double) throws -> ClosedRange<Double>? {
@@ -121,6 +160,15 @@ extension ToolExecutor {
             throw ToolError("Invalid time range [\(s), \(e)] for media of duration \(duration)s")
         }
         return s...e
+    }
+
+    private static func visibleSourceRange(for clip: Clip, fps: Int, duration: Double) -> ClosedRange<Double>? {
+        guard fps > 0, duration.isFinite, duration > 0 else { return nil }
+        let start = max(0, Double(clip.trimStartFrame) / Double(fps))
+        let consumedFrames = max(1, clip.sourceFramesConsumed)
+        let end = min(duration, Double(clip.trimStartFrame + consumedFrames) / Double(fps))
+        guard start < end else { return nil }
+        return start...end
     }
 
     private func readImage(asset: MediaAsset, args: [String: Any]) async throws -> ToolResult {
@@ -152,16 +200,30 @@ extension ToolExecutor {
         )
     }
 
-    private func readVideo(editor: EditorViewModel, asset: MediaAsset, args: [String: Any], mapping: (clip: Clip, fps: Int)? = nil, preferredLocale: Locale? = nil) async throws -> ToolResult {
+    private func readVideo(
+        editor: EditorViewModel,
+        asset: MediaAsset,
+        args: [String: Any],
+        mapping: (clip: Clip, fps: Int)? = nil,
+        sourceWindow: SourceWindow,
+        preferredLocale: Locale? = nil
+    ) async throws -> ToolResult {
         guard asset.duration > 0 else { throw ToolError("Video has zero duration: \(asset.name)") }
 
-        let range = try Self.sourceRange(args, duration: asset.duration)
+        let range = sourceWindow.range
         let windowStart = range?.lowerBound ?? 0
         let windowEnd = range?.upperBound ?? asset.duration
 
         var meta = Self.baseMeta(for: asset)
         meta["hasAudio"] = asset.hasAudio
         if let range { meta["timeRange"] = [range.lowerBound, range.upperBound] }
+        meta["visualReceipt"] = Self.visualReceipt(
+            asset: asset,
+            mapping: mapping,
+            sourceWindow: sourceWindow,
+            sampledTimes: [],
+            frameCount: 0
+        )
 
         // Frames/overview and transcription touch independent subsystems — run them concurrently
         let url = asset.url
@@ -169,9 +231,11 @@ extension ToolExecutor {
         let wantsOverview = args.bool("overview") == true
         let requested = args.int("maxFrames") ?? Self.defaultReadVideoFrames
         let frameCount = max(1, min(requested, Self.readVideoMaxFrames))
+        let labelPrefix = Self.visualLabelPrefix(mediaRef: asset.id, clipId: mapping?.clip.id)
         async let visualTask = Self.extractVisual(
             url: url, name: asset.name, overview: wantsOverview,
-            frameCount: frameCount, start: windowStart, end: windowEnd
+            frameCount: frameCount, start: windowStart, end: windowEnd,
+            labelPrefix: labelPrefix
         )
         async let transcriptTask: Result<TranscriptionResult, Error>? = {
             guard hasAudio else { return nil }
@@ -183,9 +247,23 @@ extension ToolExecutor {
         switch try await visualTask {
         case .overview(let jpeg, let timestamps):
             meta["overview"] = ["tileTimestamps": timestamps.map { $0.jsonRounded(toPlaces: 3) }]
+            meta["visualReceipt"] = Self.visualReceipt(
+                asset: asset,
+                mapping: mapping,
+                sourceWindow: sourceWindow,
+                sampledTimes: timestamps,
+                frameCount: timestamps.count
+            )
             imageBlocks = [.image(base64: jpeg.base64EncodedString(), mediaType: "image/jpeg")]
         case .frames(let frames):
             meta["frameTimestamps"] = frames.map { $0.timestamp.jsonRounded(toPlaces: 3) }
+            meta["visualReceipt"] = Self.visualReceipt(
+                asset: asset,
+                mapping: mapping,
+                sourceWindow: sourceWindow,
+                sampledTimes: frames.map(\.timestamp),
+                frameCount: frames.count
+            )
             imageBlocks = frames.map { .image(base64: $0.jpeg.base64EncodedString(), mediaType: "image/jpeg") }
         }
 
@@ -214,11 +292,17 @@ extension ToolExecutor {
     }
 
     private nonisolated static func extractVisual(
-        url: URL, name: String, overview: Bool, frameCount: Int, start: Double, end: Double
+        url: URL,
+        name: String,
+        overview: Bool,
+        frameCount: Int,
+        start: Double,
+        end: Double,
+        labelPrefix: String
     ) async throws -> Visual {
         if overview {
             do {
-                let sheet = try await OverviewRenderer.make(url: url, start: start, end: end)
+                let sheet = try await OverviewRenderer.make(url: url, start: start, end: end, labelPrefix: labelPrefix)
                 return .overview(jpeg: sheet.jpeg, timestamps: sheet.timestamps)
             } catch {
                 throw ToolError("Overview failed: \(error.localizedDescription)")
@@ -243,11 +327,82 @@ extension ToolExecutor {
             let t = start + (end - start) * (Double(i) + 0.5) / Double(frameCount)
             let cmTime = CMTime(seconds: t, preferredTimescale: 600)
             guard let cgImage = try? await generator.image(at: cmTime).image else { continue }
-            guard let jpeg = ImageEncoder.encodeJPEG(cgImage, quality: readVideoJPEGQuality) else { continue }
+            let label = "\(labelPrefix) \(sourceTimeLabel(t))"
+            let labeled = burnLabel(label, into: cgImage) ?? cgImage
+            guard let jpeg = ImageEncoder.encodeJPEG(labeled, quality: readVideoJPEGQuality) else { continue }
             frames.append((timestamp: t, jpeg: jpeg))
         }
         guard !frames.isEmpty else { throw ToolError("Failed to extract frames from \(name)") }
         return .frames(frames)
+    }
+
+    private static func visualReceipt(
+        asset: MediaAsset,
+        mapping: (clip: Clip, fps: Int)?,
+        sourceWindow: SourceWindow,
+        sampledTimes: [Double],
+        frameCount: Int
+    ) -> [String: Any] {
+        var receipt: [String: Any] = [
+            "mediaRef": asset.id,
+            "sourceRangeReason": sourceWindow.reason,
+            "explicitSourceRange": sourceWindow.explicit,
+            "frameCount": frameCount,
+            "sampledSourceTimes": sampledTimes.map { $0.jsonRounded(toPlaces: 3) },
+        ]
+        if let range = sourceWindow.range {
+            receipt["sampledSourceRange"] = [range.lowerBound.jsonRounded(toPlaces: 3), range.upperBound.jsonRounded(toPlaces: 3)]
+        } else {
+            receipt["sampledSourceRange"] = [0, asset.duration.jsonRounded(toPlaces: 3)]
+        }
+        if let mapping {
+            receipt["clipId"] = mapping.clip.id
+            receipt["clipTimelineFrames"] = [mapping.clip.startFrame, mapping.clip.endFrame]
+            receipt["clipTrimStartFrame"] = mapping.clip.trimStartFrame
+            receipt["clipSpeed"] = mapping.clip.speed
+        }
+        return receipt
+    }
+
+    private static func visualLabelPrefix(mediaRef: String, clipId: String?) -> String {
+        let media = "m:\(shortLabelId(mediaRef))"
+        guard let clipId else { return media }
+        return "\(media) c:\(shortLabelId(clipId))"
+    }
+
+    private static func shortLabelId(_ id: String) -> String {
+        String(id.prefix(6))
+    }
+
+    private static func sourceTimeLabel(_ time: Double) -> String {
+        String(format: "t%.2fs", time)
+    }
+
+    private static func burnLabel(_ text: String, into image: CGImage) -> CGImage? {
+        guard let ctx = CGContext(
+            data: nil,
+            width: image.width,
+            height: image.height,
+            bitsPerComponent: 8,
+            bytesPerRow: 0,
+            space: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else { return nil }
+        ctx.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+
+        let font = CTFontCreateWithName("Helvetica-Bold" as CFString, 12, nil)
+        let attrs: [NSAttributedString.Key: Any] = [
+            kCTFontAttributeName as NSAttributedString.Key: font,
+            kCTForegroundColorAttributeName as NSAttributedString.Key: CGColor(gray: 1, alpha: 1),
+        ]
+        let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: attrs))
+        let width = CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil))
+        let chipHeight: CGFloat = 18
+        ctx.setFillColor(CGColor(gray: 0, alpha: 0.7))
+        ctx.fill(CGRect(x: 0, y: CGFloat(image.height) - chipHeight, width: width + 10, height: chipHeight))
+        ctx.textPosition = CGPoint(x: 5, y: CGFloat(image.height) - chipHeight + 4)
+        CTLineDraw(line, ctx)
+        return ctx.makeImage()
     }
 
     private func readLottie(asset: MediaAsset, args: [String: Any]) async throws -> ToolResult {
@@ -287,8 +442,15 @@ extension ToolExecutor {
         return context.makeImage().flatMap { ImageEncoder.encodeJPEG($0, quality: quality) }
     }
 
-    private func readAudio(editor: EditorViewModel, asset: MediaAsset, args: [String: Any], mapping: (clip: Clip, fps: Int)? = nil, preferredLocale: Locale? = nil) async throws -> ToolResult {
-        let range = try Self.sourceRange(args, duration: asset.duration)
+    private func readAudio(
+        editor: EditorViewModel,
+        asset: MediaAsset,
+        args: [String: Any],
+        mapping: (clip: Clip, fps: Int)? = nil,
+        sourceWindow: SourceWindow,
+        preferredLocale: Locale? = nil
+    ) async throws -> ToolResult {
+        let range = sourceWindow.range
         let transcript: TranscriptionResult
         do {
             transcript = try await TranscriptCache.shared.transcript(for: asset.url, isVideo: false, range: range, preferredLocale: preferredLocale)
@@ -298,6 +460,13 @@ extension ToolExecutor {
 
         var meta = Self.baseMeta(for: asset)
         if let range { meta["timeRange"] = [range.lowerBound, range.upperBound] }
+        meta["transcriptionReceipt"] = Self.visualReceipt(
+            asset: asset,
+            mapping: mapping,
+            sourceWindow: sourceWindow,
+            sampledTimes: [],
+            frameCount: 0
+        )
         let transcription = Self.transcriptionMeta(
             from: transcript, mapping: mapping, includeWords: args.bool("wordTimestamps") ?? false
         )

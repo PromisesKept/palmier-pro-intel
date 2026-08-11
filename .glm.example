@@ -21,3 +21,12 @@ ASR_MODEL="glm-asr-2512"
 
 # Optional local speech sample. If absent, the check uses generated silence.
 ASR_TEST_AUDIO=""
+
+# Optional local WhisperServer, OpenAI-compatible.
+WHISPER_SERVER_URL="http://localhost:12017/v1/audio/transcriptions"
+WHISPER_SERVER_API_KEY=""
+
+# Optional local Whisper.cpp transcription. Export these before launching Palmier Pro
+# when whisper-cli/model are not in the default search paths.
+WHISPER_CPP_BINARY="/usr/local/bin/whisper-cli"
+WHISPER_CPP_MODEL="$HOME/Library/Application Support/PalmierPro/Models/Whisper/ggml-large-v3-turbo.bin"

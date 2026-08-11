@@ -381,6 +381,42 @@ def check_anthropic_vision(config, token):
     return CheckResult("anthropic_vision_image", ok and text_ok, f"{detail}{suffix}; model={model}; endpoint={url}")
 
 
+def check_anthropic_tool_result_vision(config, token):
+    url = endpoint(config, "anthropic_endpoint")
+    model = config_model(config, "ANTHROPIC_VISION_MODEL", config_model(config, "VISION_MODEL", DEFAULT_VISION_MODEL))
+    image_data = tiny_png_data_url().split(",", 1)[1]
+    payload = {
+        "model": model,
+        "max_tokens": 128,
+        "stream": False,
+        "system": "Answer using the image returned by the tool result.",
+        "tools": [anthropic_ping_tool()],
+        "messages": [
+            {"role": "user", "content": [{"type": "text", "text": "Inspect the returned frame."}]},
+            {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_test", "name": "ping_tool", "input": {"value": "ok"}}]},
+            {"role": "user", "content": [{
+                "type": "tool_result",
+                "tool_use_id": "toolu_test",
+                "content": [
+                    {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": image_data}},
+                    {"type": "text", "text": "This frame is a one-pixel test image. What dominant color do you see?"},
+                ],
+            }]},
+        ],
+    }
+    headers = {"x-api-key": token, "anthropic-version": "2023-06-01"}
+    status, text, data = request_json(url, token, payload, headers)
+    ok, detail = ok_or_detail(status, data, text)
+    response_text = " ".join(
+        str(block.get("text", ""))
+        for block in anthropic_content_blocks(data)
+        if block.get("type") == "text"
+    ).lower()
+    saw_color = any(word in response_text for word in ("white", "gray", "grey", "black", "transparent"))
+    suffix = "; tool_result_image_read=likely" if saw_color else "; tool_result_image_read=not_confirmed"
+    return CheckResult("anthropic_tool_result_vision", ok and saw_color, f"{detail}{suffix}; model={model}; endpoint={url}")
+
+
 def check_chat_tool(config, token):
     url = endpoint(config, "chat_endpoint")
     model = config_model(config, "CHAT_MODEL", DEFAULT_TEXT_MODEL)
@@ -575,6 +611,7 @@ def main():
         check_anthropic_tool(config, token),
         check_anthropic_stream_tool(config, token),
         check_anthropic_vision(config, token),
+        check_anthropic_tool_result_vision(config, token),
         check_chat_tool(config, token),
         check_vision(config, token),
         check_asr(config, token),

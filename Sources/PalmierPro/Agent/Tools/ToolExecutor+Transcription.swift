@@ -177,14 +177,16 @@ extension ToolExecutor {
         )
         guard let provider = Self.transcriptionProvider(
             capabilities: platformCapabilities,
+            whisperServerAvailable: await WhisperServerTranscriber.isAvailable(),
             mlxWhisperAvailable: MLXWhisperTranscriber.isAvailable(),
+            whisperCPPAvailable: WhisperCPPTranscriber.isAvailable(),
             cloudAvailable: cloudAvailable
         ) else {
-            throw ToolError("No transcription provider is available. Sign in and add credits to use Cloud transcription.")
+            throw ToolError("No transcription provider is available. Install Whisper.cpp with a ggml model, or sign in and add credits to use Cloud transcription.")
         }
         return TranscriptionToolContext(
             provider: provider,
-            preferredLocale: provider == .cloud ? nil : try await Self.parseLocale(args, path: path)
+            preferredLocale: try await Self.preferredLocale(args, path: path, provider: provider)
         )
     }
 
@@ -196,13 +198,28 @@ extension ToolExecutor {
 
     static func transcriptionProvider(
         capabilities: PlatformCapabilities,
+        whisperServerAvailable: Bool,
         mlxWhisperAvailable: Bool,
+        whisperCPPAvailable: Bool,
         cloudAvailable: Bool
     ) -> TranscriptionProvider? {
         if capabilities.canAttempt(.mlxWhisperTranscription), mlxWhisperAvailable { return .mlxWhisper }
+        if capabilities.canAttempt(.whisperServerTranscription), whisperServerAvailable { return .whisperServer }
+        if capabilities.canAttempt(.whisperCPPTranscription), whisperCPPAvailable { return .whisperCPP }
         if capabilities.canAttempt(.cloudTranscription), cloudAvailable { return .cloud }
         if capabilities.canAttempt(.localTranscription) { return .local }
         return nil
+    }
+
+    static func preferredLocale(_ args: [String: Any], path: String, provider: TranscriptionProvider) async throws -> Locale? {
+        switch provider {
+        case .cloud:
+            return nil
+        case .whisperServer, .whisperCPP, .mlxWhisper:
+            return args.string("language").map(Locale.init(identifier:))
+        case .local:
+            return try await parseLocale(args, path: path)
+        }
     }
 
     static func parseLocale(_ args: [String: Any], path: String) async throws -> Locale? {
@@ -405,6 +422,20 @@ extension ToolExecutor {
                                 range: rangesByURL[url],
                                 preferredLocale: nil,
                                 projectId: projectId
+                            )))
+                        case .whisperServer:
+                            return (url, .success(try await TranscriptCache.shared.whisperServerTranscript(
+                                for: url,
+                                isVideo: isVideoByURL[url] ?? true,
+                                range: rangesByURL[url],
+                                preferredLocale: context.preferredLocale
+                            )))
+                        case .whisperCPP:
+                            return (url, .success(try await TranscriptCache.shared.whisperTranscript(
+                                for: url,
+                                isVideo: isVideoByURL[url] ?? true,
+                                range: rangesByURL[url],
+                                preferredLocale: context.preferredLocale
                             )))
                         case .mlxWhisper:
                             let lang = context.preferredLocale.flatMap { CloudTranscription.languageIdentifier($0) }
