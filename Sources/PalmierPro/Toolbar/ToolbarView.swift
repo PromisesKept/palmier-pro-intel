@@ -114,11 +114,11 @@ struct ToolbarView: View {
     }
 
     private func undo() {
-        NSApp.sendAction(Selector(("undo:")), to: nil, from: nil)
+        _ = editor.undo.undoLatest()
     }
 
     private func redo() {
-        NSApp.sendAction(Selector(("redo:")), to: nil, from: nil)
+        _ = editor.undo.redoLatest()
     }
 
     private func toolModeButton(_ systemName: String, mode: ToolMode, help: String) -> some View {

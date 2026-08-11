@@ -58,14 +58,25 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
     }
 
     private func handleKeyDown(_ event: NSEvent) -> Bool {
+        let mods = event.modifierFlags
+        let shift = mods.contains(.shift)
+        let cmd = mods.contains(.command)
+
+        if cmd,
+           event.keyCode == 6,
+           mods.intersection([.option, .control]).isEmpty {
+            if shouldRouteUndoToEditor {
+                _ = shift ? editorViewModel.undo.redoLatest() : editorViewModel.undo.undoLatest()
+                return true
+            }
+            return false
+        }
+
         // Don't intercept keys when a text field has focus
         if isTextInputFocused {
             return false
         }
 
-        let mods = event.modifierFlags
-        let shift = mods.contains(.shift)
-        let cmd = mods.contains(.command)
         let rangeMarkShortcut = mods.intersection([.command, .option, .control]).isEmpty
 
         if handlesMediaPanelCommands, cmd, event.keyCode == 126,
@@ -228,6 +239,17 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         if let textView = responder as? NSTextView { return textView.isEditable }
         if let textField = responder as? NSTextField { return textField.isEditable }
         return false
+    }
+
+    private var shouldRouteUndoToEditor: Bool {
+        guard let responder = window?.firstResponder else { return true }
+        if let textView = responder as? NSTextView, textView.isEditable {
+            return textView.string.isEmpty
+        }
+        if let textField = responder as? NSTextField, textField.isEditable {
+            return textField.stringValue.isEmpty
+        }
+        return true
     }
 
     private func handlePanelClick(hitView: NSView?) {
