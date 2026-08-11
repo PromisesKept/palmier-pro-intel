@@ -10,7 +10,8 @@ enum AnthropicModel: String, CaseIterable, Sendable {
     case glm52 = "glm-5.2"
     case glm45 = "glm-4.5"
 
-    static let defaultGLM: AnthropicModel = .glm46v
+    static let defaultGLM: AnthropicModel = .glm52
+    static let defaultGLMVision: AnthropicModel = .glm46v
 
     var displayName: String {
         switch self {

@@ -596,9 +596,18 @@ def main():
     parser.add_argument("--no-video", action="store_true", help="Skip video generation even when --all is set.")
     parser.add_argument("--poll-seconds", type=int, default=240, help="Video polling timeout.")
     parser.add_argument("--show-config", action="store_true", help="Print config field names and endpoint URLs with secrets masked.")
+    parser.add_argument("--anthropic-model", help="Override ANTHROPIC_MODEL for this run.")
+    parser.add_argument("--anthropic-vision-model", help="Override ANTHROPIC_VISION_MODEL for this run.")
+    parser.add_argument("--chat-model", help="Override CHAT_MODEL for this run.")
     args = parser.parse_args()
 
     config = load_dot_glm(CONFIG_PATH)
+    if args.anthropic_model:
+        config["ANTHROPIC_MODEL"] = args.anthropic_model
+    if args.anthropic_vision_model:
+        config["ANTHROPIC_VISION_MODEL"] = args.anthropic_vision_model
+    if args.chat_model:
+        config["CHAT_MODEL"] = args.chat_model
     token = config_value(config, KEY_NAMES)
     if not token:
         fail(f"no API key found in {CONFIG_PATH}; expected one of {', '.join(KEY_NAMES)}")

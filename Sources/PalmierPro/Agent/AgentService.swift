@@ -66,7 +66,7 @@ final class AgentService {
 
     var availableModels: [AnthropicModel] {
         if hasGLMKey {
-            var models: [AnthropicModel] = [.glm46v, .glm52, .glm45]
+            var models: [AnthropicModel] = [.glm52, .glm46v, .glm45]
             if !apiKey.isEmpty { models += [.sonnet5, .opus48, .haiku45] }
             return models
         }
@@ -74,10 +74,12 @@ final class AgentService {
         return [.sonnet5]
     }
 
-    private func selectClient() -> (any AgentClient)? {
+    private func selectClient(requiresVision: Bool = false) -> (any AgentClient)? {
         let chosen = effectiveModel
         if let glmKey = GLMKeychain.load(), !glmKey.isEmpty {
-            let modelName = chosen.isGLM ? chosen.rawValue : AnthropicModel.defaultGLM.rawValue
+            let modelName = requiresVision
+                ? AnthropicModel.defaultGLMVision.rawValue
+                : (chosen.isGLM ? chosen.rawValue : AnthropicModel.defaultGLM.rawValue)
             return GLMClient(apiKey: glmKey, modelName: modelName)
         }
         if let googleKey = GoogleAIKeychain.load(), !googleKey.isEmpty {
@@ -404,12 +406,7 @@ final class AgentService {
     }
 
     private func runLoop() async {
-        guard let client = selectClient() else {
-            Log.agent.error("AgentService selectClient failed: no client available")
-            streamError = .upstream("No backend available.")
-            return
-        }
-        Log.agent.notice("AgentService runLoop started with client=\(type(of: client))")
+        Log.agent.notice("AgentService runLoop started")
         await SkillStore.shared.reloadInBackground()
         let tools = ToolDefinitions.inAppAgent.map {
             AnthropicToolSchema(name: $0.name.rawValue, description: $0.description, inputSchema: $0.inputSchema)
@@ -421,6 +418,12 @@ final class AgentService {
             Log.agent.notice("AgentService starting turn \(turn)")
             resolveOrphanToolUses()
             let apiMsgs = await apiMessages()
+            guard let client = selectClient(requiresVision: Self.containsImageContent(apiMsgs)) else {
+                Log.agent.error("AgentService selectClient failed: no client available")
+                streamError = .upstream("No backend available.")
+                return
+            }
+            Log.agent.notice("AgentService turn \(turn) using client=\(type(of: client))")
             let assistant = AgentMessage(role: .assistant, blocks: [])
             messages.append(assistant)
             let assistantID = assistant.id
@@ -611,6 +614,23 @@ final class AgentService {
             result.append(AnthropicMessage(role: msg.role == .user ? .user : .assistant, content: content))
         }
         return result
+    }
+
+    private static func containsImageContent(_ messages: [AnthropicMessage]) -> Bool {
+        messages.contains { message in
+            message.content.contains { containsImageContent($0) }
+        }
+    }
+
+    private static func containsImageContent(_ value: Any) -> Bool {
+        if let dict = value as? [String: Any] {
+            if dict["type"] as? String == "image" { return true }
+            return dict.values.contains { containsImageContent($0) }
+        }
+        if let array = value as? [Any] {
+            return array.contains { containsImageContent($0) }
+        }
+        return false
     }
 
     private func inlineImageBlocks(for mentions: [AgentMention]) async -> AgentMentionContext.InlinedMentions {

@@ -12,7 +12,7 @@ ASR_ENDPOINT="https://api.z.ai/api/paas/v4/audio/transcriptions"
 
 # Optional model overrides for scripts/check-glm-endpoints.py.
 CHAT_MODEL="glm-5.2"
-ANTHROPIC_MODEL="glm-4.6v"
+ANTHROPIC_MODEL="glm-5.2"
 ANTHROPIC_VISION_MODEL="glm-4.6v"
 VISION_MODEL="glm-4.6v"
 IMAGE_MODEL="glm-image"
