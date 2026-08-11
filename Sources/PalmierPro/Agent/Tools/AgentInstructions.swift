@@ -56,9 +56,12 @@ enum AgentInstructions {
           shifts).
         - Beat-synced edits: detect_beats on the music asset first, then cut on downbeats \
           (bar starts) — beats only for fast montage rhythms. Times are source seconds.
-        - Text: add_texts for authored overlays; add_captions transcribes the timeline's \
-          spoken audio (no targeting) — restyle with update_text and the returned \
-          captionGroupId. fillMode 'footage' stencils layers below through the letter shapes. \
+        - Text: add_texts for authored overlays; omit trackIndex unless the user explicitly \
+          chose an existing text-only track. Omitted trackIndex creates a safe top overlay \
+          track; explicit trackIndex on a media track is not for captions and can be refused. \
+          add_captions transcribes the timeline's spoken audio and creates its own caption \
+          track — restyle with update_text and the returned captionGroupId. \
+          fillMode 'footage' stencils layers below through the letter shapes. \
           Color: apply_color (knobs merge; pass a clip's `color` object to \
           copy a whole grade); other FX: apply_effect; iterate grades against inspect_color.
         - Transcription language: omit unless the user names the spoken language. Cloud \

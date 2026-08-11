@@ -31,7 +31,7 @@ struct WhisperServerTranscriberTests {
         #expect(result.words.map(\.end) == [0.7, 2.1])
     }
 
-    @Test func segmentOnlyResponsesRemainUsableForCaptionsButNotWordCuts() throws {
+    @Test func segmentOnlyResponsesApproximateWordTimings() throws {
         let json = """
         {
           "text": "Segment only.",
@@ -45,6 +45,8 @@ struct WhisperServerTranscriberTests {
 
         #expect(result.text == "Segment only.")
         #expect(result.segments.map(\.start) == [1.0])
-        #expect(result.words.isEmpty)
+    #expect(result.words.map(\.text) == ["Segment", "only."])
+    #expect(result.words.first?.start == 1.0)
+    #expect(result.words.last?.end == 3.0)
     }
 }

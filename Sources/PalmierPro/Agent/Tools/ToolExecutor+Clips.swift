@@ -1081,8 +1081,30 @@ extension ToolExecutor {
     }
 
     func manageTracks(_ editor: EditorViewModel, _ args: [String: Any]) throws -> ToolResult {
-        try validateUnknownKeys(args, allowed: ["reorder", "set", "remove"], path: "manage_tracks")
+        try validateUnknownKeys(args, allowed: ["create", "reorder", "set", "remove"], path: "manage_tracks")
         let tracks = editor.timeline.tracks
+
+        var creates: [(type: ClipType, index: Int?, muted: Bool?, hidden: Bool?, syncLocked: Bool?)] = []
+        for (i, raw) in (args["create"] as? [Any] ?? []).enumerated() {
+            guard let entry = raw as? [String: Any] else { throw ToolError("create[\(i)] must be an object") }
+            let path = "create[\(i)]"
+            try validateUnknownKeys(entry, allowed: ["type", "index", "muted", "hidden", "syncLocked"], path: path)
+            let rawType = try entry.requireString("type")
+            let type: ClipType
+            switch rawType {
+            case "video", "image", "text", "lottie", "sequence":
+                type = .video
+            case "audio":
+                type = .audio
+            default:
+                throw ToolError("\(path).type must be video or audio")
+            }
+            let index = entry.keys.contains("index") ? Self.exactTrackIndex(entry["index"]) : nil
+            if entry.keys.contains("index"), index == nil {
+                throw ToolError("\(path).index must be an integer")
+            }
+            creates.append((type, index, entry["muted"] as? Bool, entry["hidden"] as? Bool, entry["syncLocked"] as? Bool))
+        }
 
         func trackId(_ index: Int, _ path: String) throws -> String {
             guard tracks.indices.contains(index) else {
@@ -1148,8 +1170,8 @@ extension ToolExecutor {
             removeIds.append(try trackId(index, path))
         }
 
-        guard !reorders.isEmpty || !flagSets.isEmpty || !removeIds.isEmpty else {
-            throw ToolError("Nothing to do — pass at least one of reorder, set, remove.")
+        guard !creates.isEmpty || !reorders.isEmpty || !flagSets.isEmpty || !removeIds.isEmpty else {
+            throw ToolError("Nothing to do — pass at least one of create, reorder, set, remove.")
         }
 
         let multicamTrackIds = Set(tracks.filter { t in
@@ -1170,7 +1192,23 @@ extension ToolExecutor {
             return ["trackId": track.id, "index": i, "label": editor.timelineTrackDisplayLabel(at: i), "type": track.type.rawValue]
         }
         var reorderResults: [(trackId: String, from: Int, to: Int)] = []
+        var createdTracks: [[String: Any]] = []
         editor.undo.perform("Manage Tracks (Agent)") {
+            for create in creates {
+                let fallbackIndex = create.type == .audio ? editor.timeline.tracks.count : 0
+                let idx = editor.insertTrack(at: create.index ?? fallbackIndex, type: create.type)
+                guard editor.timeline.tracks.indices.contains(idx) else { continue }
+                if let muted = create.muted { editor.timeline.tracks[idx].muted = muted }
+                if let hidden = create.hidden { editor.timeline.tracks[idx].hidden = hidden }
+                if let syncLocked = create.syncLocked { editor.timeline.tracks[idx].syncLocked = syncLocked }
+                let track = editor.timeline.tracks[idx]
+                createdTracks.append([
+                    "trackId": track.id,
+                    "index": idx,
+                    "label": editor.timelineTrackDisplayLabel(at: idx),
+                    "type": track.type.rawValue,
+                ])
+            }
             if !reorders.isEmpty {
                 let before = editor.timeline
                 for r in reorders {
@@ -1203,6 +1241,7 @@ extension ToolExecutor {
         if !reorderResults.isEmpty {
             extra["reordered"] = reorderResults.map { ["trackId": $0.trackId, "from": $0.from, "to": $0.to, "changed": $0.from != $0.to] }
         }
+        if !createdTracks.isEmpty { extra["createdTracks"] = createdTracks }
         if !removedTracks.isEmpty { extra["removedTracks"] = removedTracks }
         return mutationResult(editor, since: snapshot, extra: extra)
     }

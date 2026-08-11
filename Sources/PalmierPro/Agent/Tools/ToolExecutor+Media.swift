@@ -100,7 +100,7 @@ extension ToolExecutor {
             mapping = (clip, editor.timeline.fps)
         }
 
-        let sourceWindow = Self.sourceWindow(
+        let sourceWindow = try Self.sourceWindow(
             args,
             assetDuration: asset.duration,
             mapping: mapping
@@ -374,11 +374,11 @@ extension ToolExecutor {
         String(id.prefix(6))
     }
 
-    private static func sourceTimeLabel(_ time: Double) -> String {
+    private nonisolated static func sourceTimeLabel(_ time: Double) -> String {
         String(format: "t%.2fs", time)
     }
 
-    private static func burnLabel(_ text: String, into image: CGImage) -> CGImage? {
+    private nonisolated static func burnLabel(_ text: String, into image: CGImage) -> CGImage? {
         guard let ctx = CGContext(
             data: nil,
             width: image.width,

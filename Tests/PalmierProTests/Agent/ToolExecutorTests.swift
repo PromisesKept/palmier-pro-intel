@@ -2015,6 +2015,26 @@ struct ToolExecutorTextFolderTests {
         #expect(clip.textStyle?.fontSize == 48)
     }
 
+    @Test func addTextsRejectsExplicitTrackThatWouldOverwriteVideo() async throws {
+        let h = ToolHarness(timeline: Fixtures.timeline(tracks: [
+            Fixtures.videoTrack(clips: [Fixtures.clip(id: "video", start: 0, duration: 90)]),
+        ]))
+
+        let result = await h.runRaw("add_texts", args: [
+            "entries": [[
+                "trackIndex": 0,
+                "startFrame": 0,
+                "endFrame": 60,
+                "content": "Caption",
+            ]]
+        ])
+
+        #expect(result.isError)
+        #expect(ToolHarness.textOf(result).contains("Omit trackIndex"))
+        #expect(h.editor.timeline.tracks[0].clips.count == 1)
+        #expect(h.editor.timeline.tracks[0].clips[0].id == "video")
+    }
+
     @Test func addTextsAppliesRichTextStyleFields() async throws {
         let h = ToolHarness()
         _ = h.editor.insertTrack(at: 0, type: .video)

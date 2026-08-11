@@ -73,11 +73,11 @@ enum WhisperServerTranscriber {
         let text = (root["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         let language = root["language"] as? String
         let segments = parseSegments(root["segments"] as? [[String: Any]])
-        let words = parseWords(root["words"] as? [[String: Any]])
-
+        var words = parseWords(root["words"] as? [[String: Any]])
         if words.isEmpty {
-            return TranscriptionResult(text: text, language: language, words: [], segments: segments)
+            words = approximateWords(from: segments)
         }
+
         return TranscriptionResult(text: text, language: language, words: words, segments: segments)
     }
 
@@ -101,6 +101,22 @@ enum WhisperServerTranscriber {
                   start < end else { return nil }
             return TranscriptionWord(text: text, start: start, end: end)
         } ?? []
+    }
+
+    private static func approximateWords(from segments: [TranscriptionSegment]) -> [TranscriptionWord] {
+        segments.flatMap { segment in
+            let parts = segment.text.split(whereSeparator: \.isWhitespace).map(String.init)
+            guard !parts.isEmpty, segment.end > segment.start else { return [TranscriptionWord]() }
+            let totalWeight = parts.reduce(0) { $0 + max(1, $1.count) }
+            var cursor = segment.start
+            return parts.enumerated().map { index, word in
+                let isLast = index == parts.count - 1
+                let weight = Double(max(1, word.count)) / Double(max(1, totalWeight))
+                let next = isLast ? segment.end : min(segment.end, cursor + (segment.end - segment.start) * weight)
+                defer { cursor = next }
+                return TranscriptionWord(text: word, start: cursor, end: max(cursor, next))
+            }
+        }
     }
 
     private static func double(_ value: Any?) -> Double? {

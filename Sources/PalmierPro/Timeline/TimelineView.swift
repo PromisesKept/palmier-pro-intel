@@ -1169,8 +1169,17 @@ final class TimelineView: NSView {
 
     private func emptyAreaMenu(trackIndex: Int, frame: Int, clickedRange: Bool, point: NSPoint) -> NSMenu? {
         let menu = NSMenu()
+        let addVideoTrack = NSMenuItem(title: "Add Video Track", action: #selector(performAddVideoTrack(_:)), keyEquivalent: "")
+        addVideoTrack.target = self
+        menu.addItem(addVideoTrack)
+
+        let addAudioTrack = NSMenuItem(title: "Add Audio Track", action: #selector(performAddAudioTrack(_:)), keyEquivalent: "")
+        addAudioTrack.target = self
+        menu.addItem(addAudioTrack)
+
         if editor.canPasteClips,
            editor.timeline.tracks.indices.contains(trackIndex) {
+            menu.addItem(.separator())
             let item = NSMenuItem(title: "Paste", action: #selector(performPasteClips(_:)), keyEquivalent: "")
             item.target = self
             item.representedObject = ["trackIndex": trackIndex, "frame": frame] as [String: Any]
@@ -1178,6 +1187,7 @@ final class TimelineView: NSView {
         }
         if let gap = inputController.hitTestGap(at: point, trackIndex: trackIndex, geometry: geometry) {
             menu.autoenablesItems = false
+            if !menu.items.isEmpty && menu.items.last != .separator() { menu.addItem(.separator()) }
             let gapInfo = ["trackIndex": gap.trackIndex, "start": gap.range.start, "end": gap.range.end] as [String: Any]
 
             if gap.range.start > 0, editor.timeline.tracks[gap.trackIndex].type == .video {
@@ -1202,7 +1212,6 @@ final class TimelineView: NSView {
             if !menu.items.isEmpty { menu.addItem(.separator()) }
             addTimelineRangeItems(to: menu)
         }
-        guard !menu.items.isEmpty else { return nil }
         return menu
     }
 
@@ -1325,6 +1334,16 @@ final class TimelineView: NSView {
 
     @objc private func performCopyClips(_ sender: Any?) {
         editor.copySelectedClipsToClipboard()
+    }
+
+    @objc private func performAddVideoTrack(_ sender: Any?) {
+        _ = editor.insertTrack(at: 0, type: .video)
+        needsDisplay = true
+    }
+
+    @objc private func performAddAudioTrack(_ sender: Any?) {
+        _ = editor.insertTrack(at: editor.timeline.tracks.count, type: .audio)
+        needsDisplay = true
     }
 
     @objc private func performPasteClips(_ sender: Any?) {

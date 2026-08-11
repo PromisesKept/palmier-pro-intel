@@ -443,6 +443,12 @@ extension ToolExecutor {
                 guard ClipType.text.isCompatible(with: editor.timeline.tracks[ti].type) else {
                     throw ToolError("\(path): track \(ti) is an audio track; text requires a video/image/text track")
                 }
+                let overlapsNonText = editor.timeline.tracks[ti].clips.contains { clip in
+                    clip.mediaType != .text && clip.startFrame < endFrame && clip.endFrame > startFrame
+                }
+                if overlapsNonText {
+                    throw ToolError("\(path): track \(ti) contains non-text clips in this range. Omit trackIndex to create a safe overlay track, or target an existing text-only track.")
+                }
                 trackId = editor.timeline.tracks[ti].id
             }
             guard startFrame >= 0 else {

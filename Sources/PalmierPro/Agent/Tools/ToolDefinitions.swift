@@ -385,9 +385,24 @@ enum ToolDefinitions {
         ),
         AgentTool(
             name: .manageTracks,
-            description: "Reorders, configures, or removes tracks in one undoable action. Prefer stable trackId selectors; numeric indexes use the order at call time. Index 0 renders on top, and reorder destinations must stay within the track's video/audio zone. Arrays run reorder → set → remove. Returns receipts and the resulting track order. Tracks holding multicam clips can't be removed or sync-unlocked.",
+            description: "Creates, reorders, configures, or removes tracks in one undoable action. Use create to add an empty video/audio track; set only changes flags on existing tracks and never creates one. Prefer stable trackId selectors after get_timeline; numeric indexes use the order at call time. Index 0 renders on top, and reorder destinations must stay within the track's video/audio zone. Arrays run create → reorder → set → remove. For captions/text overlays, prefer add_captions or add_texts with no trackIndex so a safe top video track is created automatically. Returns receipts and the resulting track order. Tracks holding multicam clips can't be removed or sync-unlocked.",
             inputSchema: objectSchema(
                 properties: [
+                    "create": [
+                        "type": "array",
+                        "description": "Tracks to create. Video/text/image overlays use type='video'. Audio uses type='audio'.",
+                        "items": [
+                            "type": "object",
+                            "properties": [
+                                "type": ["type": "string", "enum": ["video", "audio"], "description": "Track type to create."],
+                                "index": ["type": "integer", "description": "Optional destination index. Video tracks clamp above audio; audio tracks clamp below video."],
+                                "muted": ["type": "boolean", "description": "Initial mute state."],
+                                "hidden": ["type": "boolean", "description": "Initial hidden state for video tracks."],
+                                "syncLocked": ["type": "boolean", "description": "Initial sync-lock state."],
+                            ],
+                            "required": ["type"],
+                        ],
+                    ],
                     "reorder": [
                         "type": "array",
                         "description": "Moves, applied in order. Use to fix stacking, e.g. bring a PIP inset's track to index 0.",
@@ -736,7 +751,7 @@ enum ToolDefinitions {
         ),
         AgentTool(
             name: .addTexts,
-            description: "Adds text clips as timeline layers. Omit trackIndex on every entry to create one new top video track; otherwise set trackIndex on every entry. Transform is normalized text-box center/size; center-only auto-fits, all four fields override the box. Use the nested style object for typography, outline, shadow, and background. fillMode 'footage' stencils layers below through the letter shapes. Use add_captions for spoken audio captions. Unknown fields are rejected.",
+            description: "Adds text clips as timeline overlay layers. Omit trackIndex on every entry to create one new safe top video track; this is the default for titles, subtitles, captions, labels, and any text over existing footage. Only set trackIndex when targeting an existing text-only track; the call is refused if that range overlaps non-text media, so it cannot replace source video. Transform is normalized text-box center/size; center-only auto-fits, all four fields override the box. Use the nested style object for typography, outline, shadow, and background. fillMode 'footage' stencils layers below through the letter shapes. Use add_captions for spoken audio captions. Unknown fields are rejected.",
             inputSchema: objectSchema(
                 properties: [
                     "entries": [

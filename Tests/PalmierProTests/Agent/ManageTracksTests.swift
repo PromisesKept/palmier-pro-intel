@@ -15,6 +15,24 @@ struct ManageTracksTests {
         ]))
     }
 
+    @Test func createsVideoAndAudioTracks() async throws {
+        let h = harness()
+        let json = try await h.runOK("manage_tracks", args: [
+            "create": [
+                ["type": "video", "index": 0],
+                ["type": "audio", "muted": true],
+            ],
+        ]) as? [String: Any]
+
+        #expect(h.editor.timeline.tracks.count == 5)
+        #expect(h.editor.timeline.tracks[0].type == .video)
+        #expect(h.editor.timeline.tracks.last?.type == .audio)
+        #expect(h.editor.timeline.tracks.last?.muted == true)
+        let created = json?["createdTracks"] as? [[String: Any]]
+        #expect(created?.count == 2)
+        #expect((json?["tracks"] as? [[String: Any]])?.count == 5)
+    }
+
     @Test func removesTrackWithAllItsClips() async throws {
         let h = harness()
         let json = try await h.runOK("manage_tracks", args: ["remove": [0]]) as? [String: Any]
