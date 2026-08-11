@@ -18,7 +18,7 @@ struct AgentPane: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: AppTheme.Spacing.xxl) {
-            SettingsSection(title: "Zhipu AI GLM (GLM-5.2 / GLM-4.5)") {
+            SettingsSection(title: "Zhipu AI GLM") {
                 glmKeySection
             }
             SettingsSection(title: "AI Chat") {
@@ -45,7 +45,7 @@ struct AgentPane: View {
                 .foregroundStyle(AppTheme.Text.primaryColor)
 
             HStack(alignment: .firstTextBaseline, spacing: AppTheme.Spacing.sm) {
-                Text("Use GLM-5.2 / GLM-4.5 for AI agent editing. Stored in macOS Keychain.")
+                Text("Use GLM-4.6V for visual agent editing, or GLM-5.2 for text-only tool work. Stored in macOS Keychain.")
                     .font(.system(size: AppTheme.FontSize.sm))
                     .foregroundStyle(AppTheme.Text.tertiaryColor)
                     .fixedSize(horizontal: false, vertical: true)

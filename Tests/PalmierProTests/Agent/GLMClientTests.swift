@@ -111,13 +111,17 @@ private func toolUseLines(id: String, name: String) -> [String] {
     ]
 }
 
-private func collectEvents(apiKey: String, modelName: String = "glm-5.2") async throws -> [AnthropicStreamEvent] {
+private func collectEvents(
+    apiKey: String,
+    modelName: String = AnthropicModel.defaultGLM.rawValue,
+    messages: [AnthropicMessage] = []
+) async throws -> [AnthropicStreamEvent] {
     let config = URLSessionConfiguration.ephemeral
     config.protocolClasses = [_ClosureProtocol.self]
     let session = URLSession(configuration: config)
     let client = GLMClient(apiKey: apiKey, modelName: modelName, session: session)
     var events: [AnthropicStreamEvent] = []
-    for try await event in client.stream(system: "", tools: [], messages: []) {
+    for try await event in client.stream(system: "", tools: [], messages: messages) {
         events.append(event)
     }
     return events
@@ -276,5 +280,37 @@ struct GLMClientTests {
         _ = try? await collectEvents(apiKey: "k", modelName: "glm-4.5")
         let modelName = capturedBody.value?["model"] as? String
         #expect(modelName == "glm-4.5")
+    }
+
+    @Test func defaultModelIsVisionCapableGLM() async throws {
+        let capturedBody = SendableBox<[String: Any]?>(nil)
+        _ClosureProtocol.currentHandler = { req in
+            capturedBody.value = extractBodyData(from: req)
+                .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+            return (makeHTTPResponse(status: 200), sseLines([messageStopLine()]))
+        }
+        _ = try? await collectEvents(apiKey: "k")
+        let modelName = capturedBody.value?["model"] as? String
+        #expect(modelName == "glm-4.6v")
+    }
+
+    @Test func requestBodyPreservesImageBlocks() async throws {
+        let capturedBody = SendableBox<[String: Any]?>(nil)
+        _ClosureProtocol.currentHandler = { req in
+            capturedBody.value = extractBodyData(from: req)
+                .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+            return (makeHTTPResponse(status: 200), sseLines([messageStopLine()]))
+        }
+        let imageBlock: [String: Any] = [
+            "type": "image",
+            "source": ["type": "base64", "media_type": "image/png", "data": "AA=="]
+        ]
+        _ = try? await collectEvents(
+            apiKey: "k",
+            messages: [AnthropicMessage(role: .user, content: [imageBlock, ["type": "text", "text": "look"]])]
+        )
+        let messages = capturedBody.value?["messages"] as? [[String: Any]]
+        let firstContent = messages?.first?["content"] as? [[String: Any]]
+        #expect(firstContent?.contains { $0["type"] as? String == "image" } == true)
     }
 }

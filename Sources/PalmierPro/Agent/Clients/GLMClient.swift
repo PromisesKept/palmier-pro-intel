@@ -131,7 +131,7 @@ private final class GLMDataStreamDelegate: NSObject, URLSessionDataDelegate, @un
     }
 }
 
-/// Agent client for Zhipu AI GLM (GLM-5.2 / GLM-4.5 / GLM-4-Plus) via Z.AI Anthropic proxy endpoint
+/// Agent client for Zhipu AI GLM via Z.AI Anthropic proxy endpoint.
 struct GLMClient: AgentClient {
     let apiKey: String
     let modelName: String
@@ -140,7 +140,11 @@ struct GLMClient: AgentClient {
 
     private static let endpoint = URL(string: "https://api.z.ai/api/anthropic/v1/messages")!
 
-    init(apiKey: String, modelName: String = "glm-5.2", session: URLSession = GLMStreamingSession.defaultSession) {
+    init(
+        apiKey: String,
+        modelName: String = AnthropicModel.defaultGLM.rawValue,
+        session: URLSession = GLMStreamingSession.defaultSession
+    ) {
         self.apiKey = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
         self.modelName = modelName
         self.session = session
@@ -175,7 +179,7 @@ struct GLMClient: AgentClient {
             throw AnthropicClientError.missingAPIKey
         }
 
-        let modelEnum = AnthropicModel(rawValue: modelName) ?? .glm52
+        let modelEnum = AnthropicModel(rawValue: modelName) ?? .defaultGLM
         Log.agent.notice("GLMClient connecting endpoint=\(Self.endpoint.absoluteString) model=\(modelEnum.rawValue) messagesCount=\(messages.count)")
 
         var request = URLRequest(url: Self.endpoint, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 60)

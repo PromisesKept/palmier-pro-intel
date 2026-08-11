@@ -6,19 +6,12 @@ import Observation
 final class AgentService {
 
     private var apiKey: String = ""
-    private var apiKeyObserver: NSObjectProtocol?
+    private var providerKeyRevision = 0
+    private var apiKeyObservers: [NSObjectProtocol] = []
 
     init() {
         reloadAPIKey()
-        apiKeyObserver = NotificationCenter.default.addObserver(
-            forName: .anthropicAPIKeyChanged,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated {
-                self?.reloadAPIKey()
-            }
-        }
+        observeProviderKeyChanges()
     }
 
     private func reloadAPIKey() {
@@ -27,20 +20,39 @@ final class AgentService {
                 AnthropicKeychain.load() ?? ""
             }.value
             self?.apiKey = key
+            self?.providerKeyRevision += 1
+        }
+    }
+
+    private func observeProviderKeyChanges() {
+        for name in [Notification.Name.anthropicAPIKeyChanged, .googleAIAPIKeyChanged, .glmAPIKeyChanged] {
+            let token = NotificationCenter.default.addObserver(
+                forName: name,
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.reloadAPIKey()
+                    self?.providerKeyRevision += 1
+                }
+            }
+            apiKeyObservers.append(token)
         }
     }
 
     isolated deinit {
-        if let token = apiKeyObserver {
+        for token in apiKeyObservers {
             NotificationCenter.default.removeObserver(token)
         }
     }
 
     var hasGoogleKey: Bool {
+        _ = providerKeyRevision
         !(GoogleAIKeychain.load() ?? "").isEmpty
     }
 
     var hasGLMKey: Bool {
+        _ = providerKeyRevision
         !(GLMKeychain.load() ?? "").isEmpty
     }
 
@@ -54,7 +66,7 @@ final class AgentService {
 
     var availableModels: [AnthropicModel] {
         if hasGLMKey {
-            var models: [AnthropicModel] = [.glm52, .glm45]
+            var models: [AnthropicModel] = [.glm46v, .glm52, .glm45]
             if !apiKey.isEmpty { models += [.sonnet5, .opus48, .haiku45] }
             return models
         }
@@ -65,7 +77,7 @@ final class AgentService {
     private func selectClient() -> (any AgentClient)? {
         let chosen = effectiveModel
         if let glmKey = GLMKeychain.load(), !glmKey.isEmpty {
-            let modelName = chosen.isGLM ? chosen.rawValue : AnthropicModel.glm52.rawValue
+            let modelName = chosen.isGLM ? chosen.rawValue : AnthropicModel.defaultGLM.rawValue
             return GLMClient(apiKey: glmKey, modelName: modelName)
         }
         if let googleKey = GoogleAIKeychain.load(), !googleKey.isEmpty {

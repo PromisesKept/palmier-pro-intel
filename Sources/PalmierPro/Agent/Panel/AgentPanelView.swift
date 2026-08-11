@@ -163,13 +163,15 @@ struct AgentPanelView: View {
     private var byokIndicator: some View {
         if service.hasApiKey {
             let label = service.hasGLMKey && service.effectiveModel.isGLM
-                ? "using GLM key"
+                ? (service.effectiveModel.supportsVision ? "using GLM vision key" : "using GLM key")
                 : "using API key"
             Text(label)
                 .font(.system(size: AppTheme.FontSize.xs).italic())
                 .foregroundStyle(AppTheme.Text.tertiaryColor)
                 .help(service.hasGLMKey && service.effectiveModel.isGLM
-                      ? "Streaming through your Zhipu AI GLM API key"
+                        ? (service.effectiveModel.supportsVision
+                         ? "Streaming through your Zhipu AI GLM key with image understanding"
+                         : "Streaming through your Zhipu AI GLM API key")
                       : "Streaming through your Anthropic API key (BYOK)")
         }
     }

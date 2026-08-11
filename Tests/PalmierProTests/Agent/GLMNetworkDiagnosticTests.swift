@@ -64,7 +64,7 @@ struct GLMNetworkDiagnosticTests {
         tools: [AnthropicToolSchema],
         message: String
     ) async throws -> Int {
-        let client = GLMClient(apiKey: liveGLMDiagnosticAPIKey, modelName: "glm-5.2")
+        let client = GLMClient(apiKey: liveGLMDiagnosticAPIKey, modelName: AnthropicModel.defaultGLM.rawValue)
         let stream = client.stream(
             system: system,
             tools: tools,
